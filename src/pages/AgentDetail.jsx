@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useState, useCallback } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
+import Icon from '../components/Icon.jsx';
 
 const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 const PROVIDERS = [
@@ -21,6 +23,7 @@ const DEFAULT_MODEL = {
 
 export default function AgentDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [agent, setAgent] = useState(null);
   const [allSkills, setAllSkills] = useState([]);
   const [error, setError] = useState(null);
@@ -28,8 +31,9 @@ export default function AgentDetail() {
   const [provider, setProvider] = useState('grok');
   const [model, setModel] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const [a, skills] = await Promise.all([api.agents.get(id), api.skills.list()]);
       setAgent(a);
@@ -37,9 +41,14 @@ export default function AgentDetail() {
       setModel(a.model);
       setSystemPrompt(a.system_prompt || '');
       setAllSkills(skills);
-    } catch (err) { setError(err); }
-  }
-  useEffect(() => { load(); }, [id]);
+    } catch (err) {
+      setError(err);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function handleSaveConfig(e) {
     e.preventDefault();
@@ -48,21 +57,36 @@ export default function AgentDetail() {
     try {
       await api.agents.update(id, { provider, model, system_prompt: systemPrompt });
       await load();
-    } catch (err) { setError(err); } finally { setSaving(false); }
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateAgent(patch) {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.agents.update(id, patch);
+      await load();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function updatePermissions(patch) {
-    setSaving(true);
-    try {
-      const permissions = { ...agent.permissions, ...patch };
-      await api.agents.update(id, { permissions });
-      await load();
-    } catch (err) { setError(err); } finally { setSaving(false); }
+    const permissions = { ...agent.permissions, ...patch };
+    await updateAgent({ permissions });
   }
 
   function toggleConnector(c) {
     const connectors = agent.permissions.connectors || [];
-    const next = connectors.includes(c) ? connectors.filter((x) => x !== c) : [...connectors, c];
+    const next = connectors.includes(c)
+      ? connectors.filter((x) => x !== c)
+      : [...connectors, c];
     updatePermissions({ connectors: next });
   }
 
@@ -71,90 +95,236 @@ export default function AgentDetail() {
       if (assigned) await api.agents.unassignSkill(id, skillId);
       else await api.agents.assignSkill(id, skillId);
       await load();
-    } catch (err) { setError(err); }
+    } catch (err) {
+      setError(err);
+    }
   }
 
-  if (!agent) return <div><ErrorBox error={error} /><p className="muted">Carregando...</p></div>;
+  async function handleDelete() {
+    setSaving(true);
+    try {
+      await api.agents.remove(id);
+      navigate('/agents');
+    } catch (err) {
+      setError(err);
+      setSaving(false);
+      setConfirmOpen(false);
+    }
+  }
+
+  if (!agent) {
+    return (
+      <section className="view on">
+        <ErrorBox error={error} />
+        <div className="sk" />
+        <div className="sk" />
+      </section>
+    );
+  }
 
   const assignedIds = new Set((agent.skills || []).map((s) => s.id));
+  const perms = agent.permissions || {};
 
   return (
-    <div>
-      <p><Link className="link" to="/agents">← Agentes</Link></p>
-      <h2>{agent.name}</h2>
+    <section className="view on">
+      <div className="card">
+        <div className="ct-row">
+          <Link className="lnk" to="/agents">
+            ← Agentes
+          </Link>
+          <span className={`badge sm ${agent.is_active ? 'st-done' : 'st-cancelled'}`}>
+            {agent.is_active ? 'ativo' : 'inativo'}
+          </span>
+        </div>
+        <h3 className="ct mt">
+          <Icon name="bot" />
+          {agent.name}
+        </h3>
+        <p className="sub" style={{ marginBottom: 14 }}>
+          {agent.provider} · <code>{agent.model}</code>
+        </p>
+        <div className="item" style={{ marginTop: 0 }}>
+          <div className="main">
+            <b>Agente ativo</b>
+            <small>Inativos não podem receber execuções</small>
+          </div>
+          <label className="sw">
+            <input
+              type="checkbox"
+              checked={Boolean(agent.is_active)}
+              onChange={(e) => updateAgent({ is_active: e.target.checked })}
+              disabled={saving}
+            />
+            <i />
+          </label>
+        </div>
+      </div>
+
       <ErrorBox error={error} />
 
       <form className="card" onSubmit={handleSaveConfig}>
-        <h3 style={{ marginTop: 0 }}>Provedor e modelo</h3>
-        <div className="grid-2" style={{ marginBottom: 14 }}>
-          <div className="col">
-            <label>Provedor</label>
-            <select
-              value={provider}
-              onChange={(e) => {
-                const next = e.target.value;
-                setProvider(next);
-                setModel(DEFAULT_MODEL[next] || '');
-              }}
+        <h3 className="ct">
+          <Icon name="wand" />
+          Provedor e modelo
+        </h3>
+        <div className="stack mt">
+          <div className="g2">
+            <div className="field">
+              <label htmlFor="ad-prov">Provedor</label>
+              <select
+                id="ad-prov"
+                className="inp"
+                value={provider}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setProvider(next);
+                  setModel(DEFAULT_MODEL[next] || '');
+                }}
+                disabled={saving}
+              >
+                {PROVIDERS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ad-model">Modelo</label>
+              <input
+                id="ad-model"
+                className="inp"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                required
+                disabled={saving}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="ad-sys">System prompt</label>
+            <textarea
+              id="ad-sys"
+              className="inp"
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
               disabled={saving}
-            >
-              {PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-            </select>
+            />
           </div>
-          <div className="col">
-            <label>Modelo</label>
-            <input value={model} onChange={(e) => setModel(e.target.value)} required disabled={saving} />
-          </div>
+          <button type="submit" className="btn pri block" disabled={saving}>
+            {saving ? <span className="spin" /> : 'Salvar configuração'}
+          </button>
         </div>
-        <div className="col" style={{ marginBottom: 14 }}>
-          <label>System prompt</label>
-          <textarea value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} disabled={saving} />
-        </div>
-        <button type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Salvar configuração'}</button>
       </form>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Permissões de arquivo</h3>
-        <p className="muted">Vale para todas as tarefas deste agente, salvo um escopo mais restrito definido na própria tarefa.</p>
-        <div className="row" style={{ marginBottom: 14 }}>
-          <label className="row" style={{ gap: 4 }}>
-            <input type="checkbox" checked={!!agent.permissions.create} onChange={(e) => updatePermissions({ create: e.target.checked })} disabled={saving} /> criar
+        <h3 className="ct">
+          <Icon name="shield" />
+          Permissões de arquivo
+        </h3>
+        <p className="sub">
+          Vale para todas as tarefas deste agente, salvo um escopo mais restrito definido na própria tarefa.
+        </p>
+        <div className="chks">
+          <label className="chk">
+            <input
+              type="checkbox"
+              checked={Boolean(perms.create)}
+              onChange={(e) => updatePermissions({ create: e.target.checked })}
+              disabled={saving}
+            />
+            <i />
+            criar
           </label>
-          <label className="row" style={{ gap: 4 }}>
-            <input type="checkbox" checked={!!agent.permissions.modify} onChange={(e) => updatePermissions({ modify: e.target.checked })} disabled={saving} /> modificar
+          <label className="chk">
+            <input
+              type="checkbox"
+              checked={Boolean(perms.modify)}
+              onChange={(e) => updatePermissions({ modify: e.target.checked })}
+              disabled={saving}
+            />
+            <i />
+            modificar
           </label>
-          <label className="row" style={{ gap: 4 }}>
-            <input type="checkbox" checked={!!agent.permissions.delete} onChange={(e) => updatePermissions({ delete: e.target.checked })} disabled={saving} /> excluir
+          <label className="chk">
+            <input
+              type="checkbox"
+              checked={Boolean(perms.delete)}
+              onChange={(e) => updatePermissions({ delete: e.target.checked })}
+              disabled={saving}
+            />
+            <i />
+            excluir
           </label>
         </div>
-        <label>Conectores liberados</label>
-        <div className="row">
+
+        <h4 className="h-label">Conectores liberados</h4>
+        <div className="chks mt">
           {CONNECTORS.map((c) => (
-            <label key={c} className="row" style={{ gap: 4 }}>
-              <input type="checkbox" checked={(agent.permissions.connectors || []).includes(c)} onChange={() => toggleConnector(c)} disabled={saving} /> {c}
+            <label key={c} className="chk">
+              <input
+                type="checkbox"
+                checked={(perms.connectors || []).includes(c)}
+                onChange={() => toggleConnector(c)}
+                disabled={saving}
+              />
+              <i />
+              {c}
             </label>
           ))}
         </div>
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Skills atribuídas</h3>
+        <h3 className="ct">
+          <Icon name="wand" />
+          Skills do agente
+        </h3>
         {allSkills.length === 0 ? (
-          <p className="muted">Nenhuma skill cadastrada ainda. Crie em "Skills".</p>
+          <p className="sub" style={{ marginBottom: 0 }}>
+            Nenhuma skill criada ainda. Crie na aba Skills.
+          </p>
         ) : (
-          <div className="pill-list">
+          <div className="chips mt">
             {allSkills.map((s) => {
               const assigned = assignedIds.has(s.id);
               return (
-                <label key={s.id} className="pill" style={{ cursor: 'pointer', borderColor: assigned ? 'var(--accent)' : undefined }}>
-                  <input type="checkbox" checked={assigned} onChange={() => toggleSkill(s.id, assigned)} style={{ margin: 0 }} />
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`chip ${assigned ? 'on' : ''}`}
+                  onClick={() => toggleSkill(s.id, assigned)}
+                >
                   {s.name}
-                </label>
+                </button>
               );
             })}
           </div>
         )}
       </div>
-    </div>
+
+      <div className="card">
+        <button
+          type="button"
+          className="btn danger block"
+          onClick={() => setConfirmOpen(true)}
+          disabled={saving}
+        >
+          <Icon name="trash" size="sm" />
+          Excluir agente
+        </button>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Excluir agente?"
+        message={`"${agent.name}" será removido. Tarefas designadas a ele ficarão sem agente.`}
+        confirmLabel="Excluir"
+        danger
+        busy={saving}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </section>
   );
 }

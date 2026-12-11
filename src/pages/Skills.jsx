@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
+import Icon from '../components/Icon.jsx';
 
 export default function Skills() {
   const [skills, setSkills] = useState([]);
@@ -8,12 +10,23 @@ export default function Skills() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ name: '', description: '', instructions: '', fileAction: true });
   const [saving, setSaving] = useState(false);
+  const [confirmSkill, setConfirmSkill] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function load() {
     setLoading(true);
-    try { setSkills(await api.skills.list()); } catch (err) { setError(err); } finally { setLoading(false); }
+    try {
+      setSkills(await api.skills.list());
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
   }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    load();
+  }, []);
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -21,70 +34,168 @@ export default function Skills() {
     setError(null);
     try {
       await api.skills.create({
-        name: form.name,
-        description: form.description,
-        instructions: form.instructions,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        instructions: form.instructions.trim(),
         allowedTools: form.fileAction ? ['file_action'] : [],
       });
       setForm({ name: '', description: '', instructions: '', fileAction: true });
       await load();
-    } catch (err) { setError(err); } finally { setSaving(false); }
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  async function handleDelete(id) {
-    if (!confirm('Excluir esta skill? Ela será desvinculada de qualquer agente.')) return;
-    try { await api.skills.remove(id); await load(); } catch (err) { setError(err); }
+  async function confirmDelete() {
+    if (!confirmSkill) return;
+    setDeleting(true);
+    try {
+      await api.skills.remove(confirmSkill.id);
+      setConfirmSkill(null);
+      await load();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
-    <div>
-      <h2>Skills</h2>
-      <p className="muted">Uma skill é um bloco de instruções que entra no "system prompt" do agente, mais as ferramentas que ela libera para ele usar.</p>
-      <ErrorBox error={error} />
-
-      <form className="card" onSubmit={handleCreate}>
-        <h3 style={{ marginTop: 0 }}>Nova skill</h3>
-        <div className="grid-2" style={{ marginBottom: 14 }}>
-          <div className="col">
-            <label>Nome</label>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="ex: organizador-de-arquivos" />
-          </div>
-          <div className="col">
-            <label>Descrição curta</label>
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="o que essa skill faz" />
-          </div>
-        </div>
-        <div className="col" style={{ marginBottom: 14 }}>
-          <label>Instruções (vão para o prompt do agente)</label>
-          <textarea value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="ex: Ao organizar, crie subpastas por extensão e nunca sobrescreva sem antes ler o conteúdo." />
-        </div>
-        <label className="row" style={{ gap: 4, marginBottom: 14 }}>
-          <input type="checkbox" checked={form.fileAction} onChange={(e) => setForm({ ...form, fileAction: e.target.checked })} />
-          Libera acesso a arquivos (google_drive / github / device_bridge / r2)
-        </label>
-        <button type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Criar skill'}</button>
-      </form>
-
+    <section className="view on">
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Skills cadastradas</h3>
-        {loading ? <p className="muted">Carregando...</p> : skills.length === 0 ? <p className="muted">Nenhuma skill ainda.</p> : (
-          <div className="table-wrap">
-            <table className="responsive-table">
-              <thead><tr><th>Nome</th><th>Descrição</th><th>Ferramentas</th><th></th></tr></thead>
-              <tbody>
-                {skills.map((s) => (
-                  <tr key={s.id}>
-                    <td data-label="Nome">{s.name}</td>
-                    <td data-label="Descrição">{s.description || '—'}</td>
-                    <td data-label="Ferramentas">{(s.allowed_tools || []).join(', ') || '—'}</td>
-                    <td className="td-actions"><button className="danger" onClick={() => handleDelete(s.id)}>Excluir</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <h3 className="ct">
+          <Icon name="wand" />
+          Nova skill
+        </h3>
+        <p className="sub">
+          Uma skill é um bloco de instruções que entra no prompt do agente, mais as ferramentas que ela libera.
+        </p>
+        <ErrorBox error={error} />
+        <form className="stack" onSubmit={handleCreate} autoComplete="off">
+          <div className="g2">
+            <div className="field">
+              <label htmlFor="sk-n">Nome</label>
+              <input
+                id="sk-n"
+                className="inp"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+                placeholder="ex: organizador-de-arquivos"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="sk-d">Descrição curta</label>
+              <input
+                id="sk-d"
+                className="inp"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="o que ela faz"
+              />
+            </div>
           </div>
-        )}
+          <div className="field">
+            <label htmlFor="sk-i">Instruções (vão para o prompt do agente)</label>
+            <textarea
+              id="sk-i"
+              className="inp"
+              rows={3}
+              value={form.instructions}
+              onChange={(e) => setForm({ ...form, instructions: e.target.value })}
+              placeholder="Ex.: Ao organizar, crie subpastas por extensão e nunca sobrescreva sem ler antes."
+            />
+          </div>
+          <label className="chk">
+            <input
+              type="checkbox"
+              checked={form.fileAction}
+              onChange={(e) => setForm({ ...form, fileAction: e.target.checked })}
+            />
+            <i />
+            Libera acesso a arquivos (google_drive / github / device_bridge / r2)
+          </label>
+          <button className="btn pri block" type="submit" disabled={saving}>
+            {saving ? <span className="spin" /> : 'Criar skill'}
+          </button>
+        </form>
       </div>
-    </div>
+
+      <h4 className="h-label">Skills cadastradas</h4>
+
+      {loading ? (
+        <>
+          <div className="sk" />
+          <div className="sk" />
+        </>
+      ) : skills.length === 0 ? (
+        <div className="card">
+          <div className="empty">
+            <Icon name="wand" />
+            <b>Nenhuma skill ainda</b>
+            Crie a primeira acima e depois atribua a um agente.
+          </div>
+        </div>
+      ) : (
+        skills.map((s) => (
+          <div key={s.id} className="item col">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="ico">
+                <Icon name="wand" />
+              </div>
+              <div className="main">
+                <b>{s.name}</b>
+                <small>{s.description || 'sem descrição'}</small>
+              </div>
+              <button
+                type="button"
+                className="btn danger sm"
+                onClick={() => setConfirmSkill(s)}
+                aria-label={`Excluir skill ${s.name}`}
+              >
+                <Icon name="trash" size="xs" />
+              </button>
+            </div>
+            {s.instructions && (
+              <div
+                className="term"
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  fontFamily: 'Inter, sans-serif',
+                  fontSize: 13,
+                  color: '#b6bfe6',
+                }}
+              >
+                {s.instructions}
+              </div>
+            )}
+            <div className="chips">
+              {(s.allowed_tools || []).length > 0 ? (
+                s.allowed_tools.map((t) => (
+                  <span key={t} className="badge v sm">
+                    {t}
+                  </span>
+                ))
+              ) : (
+                <span className="badge m sm">sem ferramentas</span>
+              )}
+            </div>
+          </div>
+        ))
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmSkill)}
+        title="Excluir skill?"
+        message={`"${confirmSkill?.name || ''}" será desvinculada de todos os agentes.`}
+        confirmLabel="Excluir"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmSkill(null)}
+      />
+    </section>
   );
 }

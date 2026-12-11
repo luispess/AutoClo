@@ -1,118 +1,86 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useConnection } from './ConnectionContext.jsx';
+import Icon, { IconSprite } from './Icon.jsx';
 
-function NavIcon({ name }) {
-  const props = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' };
-  switch (name) {
-    case 'connection':
-      return (
-        <svg {...props}>
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-        </svg>
-      );
-    case 'agents':
-      return (
-        <svg {...props}>
-          <rect x="4" y="8" width="16" height="12" rx="3" />
-          <path d="M12 4v4" />
-          <circle cx="9" cy="14" r="1" fill="currentColor" />
-          <circle cx="15" cy="14" r="1" fill="currentColor" />
-        </svg>
-      );
-    case 'skills':
-      return (
-        <svg {...props}>
-          <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
-        </svg>
-      );
-    case 'projects':
-      return (
-        <svg {...props}>
-          <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-        </svg>
-      );
-    case 'devices':
-      return (
-        <svg {...props}>
-          <rect x="3" y="4" width="14" height="10" rx="2" />
-          <path d="M7 18h6" />
-          <rect x="15" y="10" width="6" height="10" rx="1.5" />
-        </svg>
-      );
-    case 'storage':
-      return (
-        <svg {...props}>
-          <ellipse cx="12" cy="5" rx="8" ry="3" />
-          <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
-          <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
-const links = [
-  { to: '/', label: 'Conexão', end: true, icon: 'connection' },
-  { to: '/agents', label: 'Agentes', icon: 'agents' },
-  { to: '/skills', label: 'Skills', icon: 'skills' },
-  { to: '/projects', label: 'Projetos', icon: 'projects' },
-  { to: '/devices', label: 'Dispositivos', icon: 'devices' },
-  { to: '/storage', label: 'Storage', icon: 'storage' },
-];
-
-const sidebarLinks = [
-  ...links,
-  { to: '/drive', label: 'Google Drive', icon: 'drive' },
+const DOCK_LINKS = [
+  { to: '/', label: 'Conexão', end: true, icon: 'plug' },
+  { to: '/agents', label: 'Agentes', icon: 'bot', match: ['/agents'] },
+  { to: '/skills', label: 'Skills', icon: 'wand', match: ['/skills'] },
+  { to: '/projects', label: 'Projetos', icon: 'folder', match: ['/projects', '/tasks'] },
+  { to: '/devices', label: 'Dispositivos', icon: 'phone', match: ['/devices'] },
+  { to: '/storage', label: 'Storage', icon: 'db', match: ['/storage', '/drive'] },
 ];
 
 export default function Layout() {
-  const { connection } = useConnection();
-  const connected = Boolean(connection.hubUrl);
+  const { connStatus } = useConnection();
+  const { pathname } = useLocation();
+
+  const pillClass =
+    connStatus === 'ok' ? 'pill' : connStatus === 'testing' ? 'pill busy' : 'pill err';
+  const pillLabel =
+    connStatus === 'ok' ? 'conectado' : connStatus === 'testing' ? 'conectando' : 'offline';
 
   return (
-    <div className="app-shell">
-      <header className="mobile-header">
-        <h1 className="mobile-header-title">Agent Hub</h1>
-        <div className="mobile-header-status">
-          <span className={`badge ${connected ? 'ok' : 'err'}`}>
-            {connected ? 'conectado' : 'não conectado'}
-          </span>
-        </div>
-      </header>
+    <>
+      <div className="bg" aria-hidden="true">
+        <i className="blob b1" />
+        <i className="blob b2" />
+        <i className="blob b3" />
+      </div>
+      <IconSprite />
 
-      <nav className="sidebar" aria-label="Navegação principal">
-        <h1>Agent Hub</h1>
-        {sidebarLinks.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-            {l.label}
-          </NavLink>
-        ))}
-        <div className="conn-status">
-          {connected ? (
-            <>
-              <span className="badge ok">conectado</span>
-              <div style={{ marginTop: 6, wordBreak: 'break-all' }}>{connection.hubUrl}</div>
-            </>
-          ) : (
-            <span className="badge err">não conectado</span>
-          )}
-        </div>
+      <div className="app">
+        <header className="top">
+          <div className="brand">
+            <svg className="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="lg" x1="6" y1="6" x2="42" y2="42">
+                  <stop stopColor="#22d3ee" />
+                  <stop offset=".55" stopColor="#5b8cf8" />
+                  <stop offset="1" stopColor="#a06bff" />
+                </linearGradient>
+              </defs>
+              <rect x="13" y="13" width="22" height="22" rx="5.5" stroke="url(#lg)" strokeWidth="2.6" />
+              <rect x="19.5" y="19.5" width="9" height="9" rx="2.2" stroke="url(#lg)" strokeWidth="2.4" />
+              <g stroke="url(#lg)" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M19 13V6M24 13V4M29 13V6M19 35v7M24 35v9M29 35v7M13 19H6M13 24H4M13 29H6M35 19h7M35 24h9M35 29h7" />
+              </g>
+              <g fill="#22d3ee">
+                <circle cx="19" cy="5" r="1.6" />
+                <circle cx="29" cy="5" r="1.6" />
+                <circle cx="5" cy="19" r="1.6" />
+                <circle cx="43" cy="29" r="1.6" />
+              </g>
+            </svg>
+            <div>
+              <h1>AutoClo</h1>
+              <small>Agent Hub</small>
+            </div>
+          </div>
+          <div className={pillClass} role="status" aria-live="polite">
+            <i />
+            <span>{pillLabel}</span>
+          </div>
+        </header>
+
+        <main className="view-anim">
+          <Outlet />
+        </main>
+      </div>
+
+      <nav className="dock" aria-label="Navegação principal">
+        {DOCK_LINKS.map((l) => {
+          const isMatched = l.end
+            ? pathname === '/'
+            : l.match.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+          return (
+            <NavLink key={l.to} to={l.to} className={isMatched ? 'on' : ''}>
+              <Icon name={l.icon} />
+              <span>{l.label}</span>
+            </NavLink>
+          );
+        })}
       </nav>
-
-      <main className="main">
-        <Outlet />
-      </main>
-
-      <nav className="mobile-tabbar" aria-label="Navegação mobile">
-        {links.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-            <NavIcon name={l.icon} />
-            <span>{l.label}</span>
-          </NavLink>
-        ))}
-      </nav>
-    </div>
+    </>
   );
 }

@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05061a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AutoClo — Agent Hub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%2308091f'/%3E%3Crect x='14' y='14' width='20' height='20' rx='5' fill='none' stroke='%2322d3ee' stroke-width='3'/%3E%3Crect x='20' y='20' width='8' height='8' rx='2' fill='%238b5cf6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* =====================================================================
+   AutoClo · Agent Hub — visual
+   ===================================================================== */
+:root{
+  --bg:#04050d; --ink:#eef1ff; --mute:#9aa3c7; --mute2:#6c7598;
+  --cyan:#22d3ee; --blue:#4f8cf7; --violet:#8b5cf6; --lilac:#b79cff;
+  --green:#3be58f; --amber:#fbbf24; --red:#ff6b7a;
+  --card:rgba(16,19,46,.60); --line:rgba(140,150,255,.17); --field:rgba(6,9,26,.72);
+  --grad:linear-gradient(90deg,#1ec8f5 0%,#5b8cf8 48%,#8b5cf6 100%);
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);scroll-behavior:smooth}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+  min-height:100vh;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+code{font-family:var(--mono);font-size:.92em;color:#cdd5ff;background:rgba(120,130,255,.12);padding:1px 6px;border-radius:6px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ---------- fundo ---------- */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  background:
+   radial-gradient(1100px 620px at 88% -8%,rgba(112,72,255,.30),transparent 62%),
+   radial-gradient(900px 640px at -12% 38%,rgba(0,200,255,.14),transparent 62%),
+   radial-gradient(900px 560px at 70% 112%,rgba(86,60,230,.22),transparent 62%),
+   linear-gradient(180deg,#05061a 0%,#04050d 70%)}
+.bg::after{content:"";position:absolute;inset:0;opacity:.55;
+  background-image:radial-gradient(rgba(160,180,255,.22) 1px,transparent 1.3px);background-size:34px 34px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 18%,#000 0,transparent 72%);mask-image:radial-gradient(ellipse at 50% 18%,#000 0,transparent 72%)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;animation:drift 22s ease-in-out infinite alternate}
+.blob.b1{width:340px;height:340px;background:#5b3df5;top:-90px;right:-80px}
+.blob.b2{width:300px;height:300px;background:#0ab9e6;top:48%;left:-120px;opacity:.22;animation-duration:28s}
+.blob.b3{width:320px;height:320px;background:#7c3aed;bottom:-120px;right:8%;opacity:.28;animation-duration:25s}
+@keyframes drift{to{transform:translate(40px,-30px) scale(1.12)}}
+
+/* ---------- estrutura ---------- */
+.app{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:0 18px 138px}
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;
+  margin:0 -18px;padding:max(12px,env(safe-area-inset-top)) 18px 13px;
+  background:linear-gradient(180deg,rgba(5,7,24,.92),rgba(5,7,24,.72));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;filter:drop-shadow(0 0 10px rgba(34,211,238,.35))}
+.brand h1{font-size:26px;line-height:1.05;font-weight:700;letter-spacing:-.02em;
+  background:linear-gradient(90deg,#4aa8ff,#9b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:8px 17px;border-radius:999px;font-weight:500;font-size:15px;
+  color:var(--green);border:1.5px solid rgba(59,229,143,.7);background:rgba(34,197,94,.08);
+  box-shadow:0 0 20px rgba(34,197,94,.22),inset 0 0 14px rgba(34,197,94,.10);transition:.3s}
+.pill i{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;animation:blip 2.4s ease-in-out infinite}
+.pill.demo{color:#8fd8ff;border-color:rgba(120,190,255,.6);background:rgba(80,140,255,.08);box-shadow:0 0 20px rgba(80,140,255,.2),inset 0 0 14px rgba(80,140,255,.08)}
+.pill.err{color:var(--red);border-color:rgba(255,107,122,.6);background:rgba(255,80,100,.08);box-shadow:0 0 20px rgba(255,80,100,.2)}
+.pill.busy{color:var(--amber);border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.08);box-shadow:0 0 20px rgba(251,191,36,.18)}
+@keyframes blip{50%{opacity:.35}}
+
+.view{display:none}
+.view.on{display:block}
+.view.on>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.view.on>*:nth-child(2){animation-delay:.05s}.view.on>*:nth-child(3){animation-delay:.1s}
+.view.on>*:nth-child(4){animation-delay:.15s}.view.on>*:nth-child(5){animation-delay:.2s}
+.view.on>*:nth-child(n+6){animation-delay:.25s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:45% 1fr;gap:10px;align-items:center;margin-top:6px;min-height:268px}
+.robot{position:relative;height:268px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.robot::before{content:"";position:absolute;inset:6% -10% 0 -10%;
+  background:radial-gradient(closest-side,rgba(40,210,255,.30),rgba(122,75,255,.20) 55%,transparent 75%);filter:blur(6px)}
+.robot svg{position:absolute;left:50%;top:-6px;width:290px;height:auto;transform:translateX(-47%);overflow:visible}
+.hero-card{position:relative;border-radius:22px;padding:22px 18px 20px;
+  background:linear-gradient(140deg,rgba(32,38,88,.78),rgba(16,16,42,.72));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 0 44px rgba(110,80,255,.28),0 0 26px rgba(34,211,238,.12),inset 0 1px 0 rgba(255,255,255,.08)}
+.hero-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.6px;pointer-events:none;
+  background:linear-gradient(140deg,#27d6ff,rgba(255,255,255,.06) 42%,#8b5cf6);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.hero-card h2{font-size:clamp(25px,7.4vw,35px);line-height:1.08;font-weight:700;letter-spacing:-.025em;margin-bottom:11px;
+  background:linear-gradient(135deg,#35e0ff 8%,#7aa7ff 42%,#b48cff 78%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-card p{color:#aab2d6;font-size:15px;line-height:1.4;margin-bottom:16px}
+.tag{display:inline-block;font-size:12px;font-weight:500;letter-spacing:.03em;color:#34dcf5;padding:6px 11px;border-radius:7px;
+  border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.07);box-shadow:0 0 14px rgba(34,211,238,.14)}
+
+/* ---------- cartões ---------- */
+.card{position:relative;margin-top:15px;padding:18px;border-radius:19px;background:var(--card);border:1px solid var(--line);
+  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
+  box-shadow:0 12px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.055)}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.045),transparent 38%)}
+.ct{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.ct .ic{color:#aab4ff;flex:none}
+.ct-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sub{color:var(--mute);font-size:13.5px;margin:8px 0 15px}
+.lnk{display:inline-flex;align-items:center;gap:6px;color:#a78bfa;font-size:14px;font-weight:500;text-decoration:none;background:none;border:0;cursor:pointer;white-space:nowrap}
+.lnk:hover{color:#c4b5fd}
+
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.ic.sm{width:16px;height:16px}.ic.xs{width:14px;height:14px}
+
+/* ---------- formulários ---------- */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:10px}
+.span2{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.field>label,.lbl{color:var(--mute);font-size:13px}
+.inp{width:100%;min-width:0;background:var(--field);border:1px solid rgba(140,150,255,.2);color:var(--ink);border-radius:11px;
+  padding:12px 14px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.inp::placeholder{color:#7c85a8}
+.inp:focus{border-color:rgba(34,211,238,.65);box-shadow:0 0 0 3px rgba(34,211,238,.13)}
+textarea.inp{resize:vertical;min-height:74px;line-height:1.45}
+select.inp{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b8c0e8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center}
+select.inp option{background:#10132e;color:var(--ink)}
+.wrap{position:relative}
+.wrap .inp{padding-right:42px}
+.tail{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:#aab2d6;display:grid;place-items:center;background:none;border:0;padding:4px;cursor:pointer;border-radius:8px}
+button.tail:hover{color:var(--cyan);background:rgba(34,211,238,.1)}
+.chks{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.chks>.lbl{margin-right:2px}
+.chk{display:inline-flex;align-items:center;gap:9px;color:#d5dbf7;cursor:pointer;user-select:none}
+.chk input,.sw input{position:absolute;opacity:0;pointer-events:none}
+.chk i{width:21px;height:21px;border-radius:6px;border:1.5px solid rgba(165,175,255,.5);display:grid;place-items:center;transition:.18s;flex:none}
+.chk i::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.2px 2.2px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:.15s}
+.chk input:checked+i{background:linear-gradient(135deg,#2ea5ff,#3b63ff);border-color:transparent;box-shadow:0 0 12px rgba(59,130,255,.5)}
+.chk input:checked+i::after{transform:rotate(45deg) scale(1)}
+.chk input:focus-visible+i{outline:2px solid var(--cyan);outline-offset:2px}
+.sw{position:relative;display:inline-block;width:46px;height:26px;flex:none;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:99px;background:rgba(120,130,190,.28);border:1px solid rgba(160,170,255,.3);transition:.2s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#dfe4ff;transition:.2s}
+.sw input:checked+i{background:linear-gradient(90deg,#1ec8f5,#6a6cf6);border-color:transparent}
+.sw input:checked+i::after{left:23px;background:#fff}
+.stack{display:flex;flex-direction:column;gap:14px}
+.mt{margin-top:14px}.mt2{margin-top:20px}
+
+/* ---------- botões ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:13px 18px;font-weight:600;font-size:14.5px;
+  color:#fff;cursor:pointer;position:relative;transition:transform .15s,filter .2s,box-shadow .2s,background .2s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.pri{background:var(--grad);box-shadow:0 8px 26px rgba(91,140,248,.34),inset 0 1px 0 rgba(255,255,255,.28)}
+.btn.pri:hover:not(:disabled){filter:brightness(1.1);box-shadow:0 10px 32px rgba(91,140,248,.5),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.ghost{background:rgba(255,255,255,.025);border:1px solid rgba(160,170,255,.3)}
+.btn.ghost:hover:not(:disabled){background:rgba(255,255,255,.07);border-color:rgba(160,170,255,.5)}
+.btn.danger{background:rgba(255,80,100,.07);border:1px solid rgba(255,107,122,.55);color:var(--red)}
+.btn.danger:hover:not(:disabled){background:rgba(255,80,100,.16)}
+.btn.sm{padding:8px 14px;font-size:13px;border-radius:10px}
+.btn.block{width:100%}
+.btn.google{background:rgba(7,10,28,.7);border:1px solid rgba(160,170,255,.24);width:100%;font-weight:500;padding:14px}
+.btn.google:hover{background:rgba(20,24,56,.8)}
+.btnrow{display:grid;grid-template-columns:3fr 1fr;gap:12px;margin-top:2px}
+.spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:rot .7s linear infinite;display:inline-block}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* ---------- status / badges ---------- */
+.status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:14px;color:var(--green);min-height:22px}
+.status span{display:flex;align-items:center;gap:8px}
+.status.err{color:var(--red)}.status.demo{color:#8fd8ff}.status.busy{color:var(--amber)}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:500;border:1px solid;white-space:nowrap}
+.badge.g{color:#37e592;border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.08)}
+.badge.c{color:#3ddbf5;border-color:rgba(34,211,238,.55);background:rgba(34,211,238,.07)}
+.badge.a{color:var(--amber);border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.07)}
+.badge.r{color:var(--red);border-color:rgba(255,107,122,.5);background:rgba(255,80,100,.07)}
+.badge.m{color:#aab2d6;border-color:rgba(160,170,255,.28);background:rgba(160,170,255,.06)}
+.badge.v{color:#c4b5fd;border-color:rgba(167,139,250,.5);background:rgba(139,92,246,.08)}
+.badge.sm{padding:3px 9px;font-size:12px;border-radius:7px}
+.badge.live{animation:glowp 1.6s ease-in-out infinite}
+@keyframes glowp{50%{box-shadow:0 0 14px rgba(34,211,238,.5)}}
+.warn-t{color:var(--amber);font-weight:600;font-size:14px}
+.ok-t{color:var(--green);font-weight:600;font-size:14px}
+
+/* ---------- lista de agentes (estilo da imagem) ---------- */
+.arow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr) minmax(0,1.5fr) auto auto;gap:6px 12px;align-items:center;
+  background:rgba(7,10,30,.55);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px;transition:border-color .2s}
+.arow:hover{border-color:rgba(34,211,238,.35)}
+.arow .k{display:block;font-size:11.5px;letter-spacing:.02em;color:var(--mute2);margin-bottom:5px;text-transform:uppercase}
+.arow .cell{min-width:0;overflow-wrap:anywhere;font-size:14px}
+.arow b{font-weight:500}
+.h-label{font-size:15px;font-weight:600;margin:20px 0 4px}
+
+/* ---------- github / webhook ---------- */
+.gh-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px}
+.gh-user{display:flex;align-items:center;gap:9px;color:#cfd5f5}
+.gh-user img,.avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#4aa8ff,#9b6bff);display:grid;place-items:center;font-weight:700;font-size:13px}
+.hook{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.hook b{display:block;font-weight:600;font-size:15px}
+.hook small{color:var(--mute);font-size:13.5px}
+.events{margin-top:10px;display:flex;flex-direction:column;gap:7px}
+.ev{display:flex;gap:10px;align-items:center;background:rgba(7,10,30,.55);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px}
+.ev code{background:none;padding:0;color:#8fd8ff}.ev span:last-child{margin-left:auto;color:var(--mute2);font-size:12px}
+
+/* ---------- listas genéricas ---------- */
+.item{display:flex;align-items:center;gap:12px;background:rgba(7,10,30,.55);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:10px;transition:.2s}
+.item.click{cursor:pointer}.item.click:hover{border-color:rgba(34,211,238,.4);transform:translateY(-1px)}
+.item.sel{border-color:rgba(34,211,238,.6);box-shadow:0 0 22px rgba(34,211,238,.12)}
+.item .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;color:#b9c3ff;background:linear-gradient(135deg,rgba(34,211,238,.14),rgba(139,92,246,.18));border:1px solid rgba(150,160,255,.22)}
+.item .main{min-width:0;flex:1}
+.item .main b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .main small{display:block;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .end{display:flex;align-items:center;gap:8px;flex:none}
+.item.col{flex-direction:column;align-items:stretch}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid rgba(160,170,255,.3);background:rgba(255,255,255,.03);border-radius:99px;padding:5px 12px;font-size:12.5px;color:#cfd5f5;cursor:pointer;transition:.18s}
+.chip.on{border-color:rgba(34,211,238,.7);background:rgba(34,211,238,.14);color:#7ff0ff}
+.empty{text-align:center;padding:30px 16px;color:var(--mute)}
+.empty .ic{width:34px;height:34px;color:#7c85c8;margin-bottom:10px}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.sk{height:62px;border-radius:14px;margin-top:10px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:sh 1.2s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.st-pending,.st-queued{color:#8fd8ff;border-color:rgba(120,190,255,.5);background:rgba(80,140,255,.08)}
+.st-running{color:#3ddbf5;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.1)}
+.st-waiting_input,.st-claimed{color:var(--amber);border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.07)}
+.st-done{color:#37e592;border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.08)}
+.st-failed{color:var(--red);border-color:rgba(255,107,122,.5);background:rgba(255,80,100,.07)}
+.st-cancelled{color:#aab2d6;border-color:rgba(160,170,255,.28);background:rgba(160,170,255,.06)}
+
+/* ---------- terminal / log ---------- */
+.term{position:relative;background:#04061a;border:1px solid var(--line);border-radius:13px;padding:12px 14px;font-family:var(--mono);font-size:12.5px;color:#cdd5ff;overflow:auto;white-space:pre}
+.term .copy{position:absolute;top:8px;right:8px}
+.log{display:flex;flex-direction:column;gap:9px;max-height:46vh;overflow:auto;padding-right:2px}
+.msg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(7,10,30,.6);animation:rise .35s both}
+.msg.user{background:rgba(120,130,255,.09)}
+.msg .who{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute2);margin-bottom:5px;display:flex;align-items:center;gap:7px}
+.msg p{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg pre{font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:#04061a;border-radius:9px;padding:8px 10px;margin-top:6px;color:#bcc6f5}
+.msg.tool{border-color:rgba(34,211,238,.3)}.msg.err{border-color:rgba(255,107,122,.5)}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+
+/* ---------- dock ---------- */
+.dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 28px),572px);z-index:50;
+  display:grid;grid-template-columns:repeat(6,1fr);padding:11px 6px 9px;border-radius:25px;
+  background:rgba(12,14,38,.84);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);
+  border:1px solid rgba(150,160,255,.2);box-shadow:0 16px 54px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06)}
+.dock button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;cursor:pointer;color:#8d96bd;font-size:12px;font-weight:500;padding:2px 0;transition:color .2s}
+.dock button .ic{width:25px;height:25px;transition:.25s}
+.dock button:hover{color:#c5ccf0}
+.dock button.on{color:var(--cyan)}
+.dock button.on .ic{filter:drop-shadow(0 0 8px rgba(34,211,238,.75));transform:translateY(-1px)}
+.dock button.on::before{content:"";position:absolute;top:-11px;left:50%;width:58%;max-width:78px;height:3px;border-radius:0 0 5px 5px;transform:translateX(-50%);
+  background:var(--cyan);box-shadow:0 0 14px var(--cyan),0 2px 18px rgba(34,211,238,.6)}
+
+/* ---------- folha (bottom sheet), diálogo, toasts ---------- */
+.bd{position:fixed;inset:0;z-index:80;background:rgba(2,3,12,.62);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s}
+.sheet{position:fixed;left:50%;bottom:0;z-index:90;width:min(100%,600px);max-height:90vh;overflow:auto;transform:translate(-50%,104%);transition:transform .38s cubic-bezier(.2,.85,.25,1);
+  background:linear-gradient(180deg,rgba(24,28,66,.97),rgba(10,12,32,.99));border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;
+  padding:12px 18px max(24px,env(safe-area-inset-bottom));box-shadow:0 -20px 70px rgba(0,0,0,.6)}
+body.sheet-open .sheet{transform:translate(-50%,0)}
+body.sheet-open .bd{opacity:1;pointer-events:auto}
+.grab{width:46px;height:5px;border-radius:9px;background:rgba(160,170,255,.35);margin:2px auto 14px}
+.sh-t{font-size:20px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sh-x{background:rgba(255,255,255,.06);border:0;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;color:#cfd5f5}
+.sh-sec{margin-top:18px}.sh-sec>h4{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute2);margin-bottom:9px;font-weight:600}
+.dlg{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,3,12,.7);backdrop-filter:blur(6px)}
+.dlg.on{display:flex;animation:fade .2s both}
+@keyframes fade{from{opacity:0}}
+.dlg .box{width:min(100%,380px);background:linear-gradient(180deg,#171b44,#0c0e28);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.7);animation:rise .3s both}
+.dlg h4{font-size:18px;margin-bottom:8px}.dlg p{color:var(--mute);margin-bottom:18px}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end}
+.toasts{position:fixed;top:max(74px,calc(env(safe-area-inset-top) + 66px));left:50%;transform:translateX(-50%);z-index:130;display:flex;flex-direction:column;gap:8px;width:min(92vw,420px);pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:13px;font-size:13.5px;font-weight:500;pointer-events:auto;
+  background:rgba(12,15,40,.94);border:1px solid rgba(34,211,238,.45);box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(34,211,238,.16);animation:rise .3s both;transition:.25s}
+.toast.ok{border-color:rgba(52,211,153,.55);box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(52,211,153,.18)}
+.toast.err{border-color:rgba(255,107,122,.6);box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,80,100,.2)}
+.toast.warn{border-color:rgba(251,191,36,.55)}
+.toast.out{opacity:0;transform:translateY(-8px)}
+.toast i{width:8px;height:8px;border-radius:50%;background:var(--cyan);flex:none;box-shadow:0 0 10px currentColor;color:var(--cyan)}
+.toast.ok i{background:var(--green);color:var(--green)}.toast.err i{background:var(--red);color:var(--red)}.toast.warn i{background:var(--amber);color:var(--amber)}
+
+/* ---------- robô ---------- */
+#bot .float{animation:float 5.2s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+#bot .wave{transform-origin:285px 236px;animation:wave 1.5s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(15deg)}}
+#bot .eye{transform-box:fill-box;transform-origin:center;animation:blink 5.4s infinite}
+@keyframes blink{0%,91%,100%{transform:scaleY(1)}94.5%{transform:scaleY(.08)}}
+#bot .pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%,100%{opacity:.82;transform:scale(1)}50%{opacity:1;transform:scale(1.07)}}
+#bot .tip{animation:tip 2s ease-in-out infinite}
+#bot .tip.t2{animation-delay:.9s}
+@keyframes tip{50%{opacity:.45}}
+#bot .spark{animation:tw 3.2s ease-in-out infinite}
+#bot .spark:nth-of-type(2n){animation-delay:1.1s}#bot .spark:nth-of-type(3n){animation-delay:2s}
+@keyframes tw{0%,100%{opacity:.15}50%{opacity:.95}}
+#face{transition:transform .18s ease-out}
+
+@media (max-width:370px){.g3,.g2,.btnrow{grid-template-columns:1fr}.arow{grid-template-columns:1fr 1fr}.hero{grid-template-columns:1fr}.robot{height:230px}}
+@media (min-width:720px){.hero{min-height:290px}.robot{height:290px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+
+<body>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<!-- ============ ícones (sprite) ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-step" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></symbol>
+  <symbol id="i-google" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" stroke="none"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" stroke="none"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" stroke="none"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" stroke="none"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- ================= cabeçalho ================= -->
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="6" y1="6" x2="42" y2="42"><stop stop-color="#22d3ee"/><stop offset=".55" stop-color="#5b8cf8"/><stop offset="1" stop-color="#a06bff"/></linearGradient></defs>
+        <rect x="13" y="13" width="22" height="22" rx="5.5" stroke="url(#lg)" stroke-width="2.6"/>
+        <rect x="19.5" y="19.5" width="9" height="9" rx="2.2" stroke="url(#lg)" stroke-width="2.4"/>
+        <g stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round">
+          <path d="M19 13V6M24 13V4M29 13V6M19 35v7M24 35v9M29 35v7M13 19H6M13 24H4M13 29H6M35 19h7M35 24h9M35 29h7"/>
+        </g>
+        <g fill="#22d3ee"><circle cx="19" cy="5" r="1.6"/><circle cx="29" cy="5" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="43" cy="29" r="1.6"/></g>
+      </svg>
+      <div><h1>AutoClo</h1><small>Agent Hub</small></div>
+    </div>
+    <div class="pill demo" id="pill"><i></i><span id="pill-t">demo</span></div>
+  </header>
+
+  <!-- ================= CONEXÃO ================= -->
+  <section class="view on" id="v-conexao">
+    <div class="hero">
+      <div class="robot">
+        <svg id="bot" viewBox="0 0 320 380" aria-label="Robô do AutoClo acenando" role="img">
+          <defs>
+            <linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cdd6ff"/><stop offset=".30" stop-color="#8d98f6"/><stop offset=".68" stop-color="#5642cc"/><stop offset="1" stop-color="#281c6c"/></linearGradient>
+            <linearGradient id="gM2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6ff"/><stop offset="1" stop-color="#2a2270"/></linearGradient>
+            <linearGradient id="gV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1130"/><stop offset="1" stop-color="#02030b"/></linearGradient>
+            <radialGradient id="gE" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#e2fdff"/><stop offset=".42" stop-color="#4be8ff"/><stop offset="1" stop-color="#0a86ff"/></radialGradient>
+            <radialGradient id="gC" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#d9fcff"/><stop offset=".5" stop-color="#3fdcff"/><stop offset="1" stop-color="#1a6bff"/></radialGradient>
+            <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+            <pattern id="scan" width="4" height="3.4" patternUnits="userSpaceOnUse"><rect width="4" height="1.1" y="2.3" fill="#031225" opacity=".55"/></pattern>
+          </defs>
+
+          <g class="float">
+            <!-- braço esquerdo (para baixo) -->
+            <rect x="62" y="238" width="27" height="104" rx="13.5" fill="url(#gM)" transform="rotate(9 76 238)"/>
+            <circle cx="92" cy="240" r="19" fill="url(#gM)"/><circle cx="92" cy="240" r="9" fill="#1a2166"/>
+            <circle cx="92" cy="240" r="19" fill="none" stroke="#35d9ff" stroke-opacity=".55" stroke-width="1.6"/>
+
+            <!-- braço direito (acenando) -->
+            <rect x="222" y="226" width="64" height="26" rx="13" fill="url(#gM)" transform="rotate(-10 236 238)"/>
+            <circle cx="228" cy="240" r="19" fill="url(#gM)"/><circle cx="228" cy="240" r="9" fill="#1a2166"/>
+            <circle cx="228" cy="240" r="19" fill="none" stroke="#35d9ff" stroke-opacity=".55" stroke-width="1.6"/>
+            <g class="wave">
+              <rect x="273" y="172" width="25" height="76" rx="12.5" fill="url(#gM)"/>
+              <rect x="271" y="182" width="29" height="7" rx="3.5" fill="#33dcff" filter="url(#glow)" opacity=".9"/>
+              <rect x="268" y="128" width="33" height="46" rx="15" fill="url(#gM)"/>
+              <rect x="269" y="100" width="7.5" height="34" rx="3.75" fill="url(#gM)"/>
+              <rect x="277.5" y="93" width="7.5" height="40" rx="3.75" fill="url(#gM)"/>
+              <rect x="286" y="97" width="7.5" height="37" rx="3.75" fill="url(#gM)"/>
+              <rect x="294.5" y="105" width="7" height="30" rx="3.5" fill="url(#gM)"/>
+              <rect x="256" y="140" width="11" height="28" rx="5.5" fill="url(#gM)" transform="rotate(-32 261 154)"/>
+              <circle cx="285" cy="152" r="5" fill="#3fe0ff" filter="url(#glow)" opacity=".85"/>
+            </g>
+            <circle cx="286" cy="240" r="13.5" fill="url(#gM2)"/><circle cx="286" cy="240" r="5.5" fill="#33dcff" filter="url(#glow)" opacity=".8"/>
+
+            <!-- tronco -->
+            <path d="M96 224q0-14 14-14h100q14 0 14 14l-8 112q-2 18-20 18h-72q-18 0-20-18z" fill="url(#gM)"/>
+            <path d="M104 226q2-8 12-8" stroke="#eef1ff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M99 250q-1 40 4 78" stroke="#35d9ff" stroke-width="2.4" fill="none" opacity=".55" filter="url(#glow)"/>
+            <path d="M221 250q1 40-4 78" stroke="#b05cff" stroke-width="2.4" fill="none" opacity=".55" filter="url(#glow)"/>
+            <polygon points="160,229 193,248 193,288 160,307 127,288 127,248" fill="#080d2e" stroke="#a5b1ff" stroke-width="3.2" stroke-linejoin="round"/>
+            <g class="pulse"><polygon points="160,242 182,255 182,281 160,294 138,281 138,255" fill="url(#gC)" filter="url(#glow)"/></g>
+            <polygon points="160,248 176,257 176,277 160,288 144,277 144,257" fill="none" stroke="#eaffff" stroke-opacity=".7" stroke-width="1.6"/>
+            <rect x="136" y="316" width="48" height="5" rx="2.5" fill="#33dcff" opacity=".55"/><rect x="146" y="327" width="28" height="4" rx="2" fill="#33dcff" opacity=".35"/>
+
+            <!-- pescoço -->
+            <rect x="142" y="192" width="36" height="26" rx="9" fill="url(#gM2)"/>
+            <rect x="136" y="206" width="48" height="8" rx="4" fill="#161c5a"/>
+
+            <!-- antenas -->
+            <path d="M120 72Q104 46 92 28" stroke="#9aa9ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <path d="M200 72Q218 46 230 26" stroke="#9aa9ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <circle class="tip" cx="91" cy="25" r="7.5" fill="#86f4ff" filter="url(#glow)"/>
+            <circle class="tip t2" cx="231" cy="23" r="7.5" fill="#86f4ff" filter="url(#glow)"/>
+
+            <!-- orelhas / fones -->
+            <ellipse cx="68" cy="134" rx="14" ry="27" fill="#0c1136" stroke="#31d8ff" stroke-width="4.2" filter="url(#glow)"/>
+            <ellipse cx="68" cy="134" rx="6" ry="14" fill="#1b2468"/>
+            <ellipse cx="252" cy="134" rx="14" ry="27" fill="#0c1136" stroke="#43c4ff" stroke-width="4.2" filter="url(#glow)"/>
+            <ellipse cx="252" cy="134" rx="6" ry="14" fill="#1b2468"/>
+
+            <!-- cabeça -->
+            <rect x="72" y="64" width="176" height="136" rx="64" fill="url(#gM)"/>
+            <path d="M82 126Q86 78 146 68" stroke="#f1f4ff" stroke-opacity=".7" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+            <path d="M75 156Q68 102 112 72" stroke="#33dcff" stroke-width="3" fill="none" opacity=".9" filter="url(#glow)"/>
+            <path d="M246 118Q254 172 214 197" stroke="#b05cff" stroke-width="3" fill="none" opacity=".9" filter="url(#glow)"/>
+            <!-- viseira -->
+            <rect x="90" y="86" width="140" height="96" rx="42" fill="url(#gV)" stroke="#7683ee" stroke-opacity=".55" stroke-width="2"/>
+            <path d="M103 104Q110 94 138 91" stroke="#fff" stroke-opacity=".28" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <g id="face">
+              <g class="eye"><ellipse cx="127" cy="130" rx="15.5" ry="20" fill="url(#gE)" filter="url(#glow)"/><ellipse cx="127" cy="130" rx="15.5" ry="20" fill="url(#scan)"/></g>
+              <g class="eye"><ellipse cx="193" cy="130" rx="15.5" ry="20" fill="url(#gE)" filter="url(#glow)"/><ellipse cx="193" cy="130" rx="15.5" ry="20" fill="url(#scan)"/></g>
+              <path d="M142 158Q160 175 178 158" stroke="#5defff" stroke-width="4.4" fill="none" stroke-linecap="round" filter="url(#glow)"/>
+            </g>
+          </g>
+          <g fill="#a8f3ff">
+            <circle class="spark" cx="40" cy="70" r="2"/><circle class="spark" cx="276" cy="64" r="1.8"/><circle class="spark" cx="26" cy="190" r="1.6"/>
+            <circle class="spark" cx="300" cy="210" r="2"/><circle class="spark" cx="60" cy="300" r="1.5"/><circle class="spark" cx="250" cy="20" r="1.5"/>
+          </g>
+        </svg>
+      </div>
+      <div class="hero-card">
+        <h2>Seu Hub de<br>Automação IA</h2>
+        <p>Controle total de agentes e conectores</p>
+        <span class="tag" id="hero-tag">SISTEMA PRONTO · ATIVO</span>
+      </div>
+    </div>
+
+    <!-- conexão -->
+    <section class="card" id="c-conn">
+      <h3 class="ct"><svg class="ic"><use href="#i-link"/></svg>Conexão com o backend</h3>
+      <p class="sub">Informe a URL do seu backend e o <code>HUB_API_TOKEN</code> definido no .env. Fica salvo só neste navegador.</p>
+      <form id="f-conn" class="g2" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="in-base">URL do backend</label>
+          <div class="wrap"><input id="in-base" class="inp" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://seu-backend.vercel.app"><span class="tail"><svg class="ic sm"><use href="#i-globe"/></svg></span></div>
+        </div>
+        <div class="field">
+          <label for="in-token">HUB_API_TOKEN</label>
+          <div class="wrap"><input id="in-token" class="inp" type="password" spellcheck="false" autocapitalize="off" placeholder="••••••••••••••••••••••••••••"><button type="button" class="tail" data-act="toggle-token" aria-label="Mostrar ou ocultar token" title="Mostrar/ocultar"><svg class="ic sm" id="tok-ic"><use href="#i-lock"/></svg></button></div>
+        </div>
+        <div class="btnrow span2">
+          <button class="btn pri" id="btn-test" type="submit">Salvar e testar conexão</button>
+          <button class="btn ghost" type="button" data-act="clear-conn">Limpar</button>
+        </div>
+      </form>
+      <div class="status demo" id="conn-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- infraestrutura -->
+    <section class="card" id="c-infra">
+      <div class="ct-row">
+        <h3 class="ct"><svg class="ic"><use href="#i-db"/></svg>Infraestrutura: Neon DB &amp; R2 Storage</h3>
+      </div>
+      <div class="ct-row mt"><span></span><button class="lnk" data-act="go" data-tab="storage">Abrir Storage <svg class="ic sm"><use href="#i-arrow"/></svg></button></div>
+      <div class="badges" id="infra-badges" style="margin-top:-6px"></div>
+    </section>
+
+    <!-- google drive -->
+    <section class="card" id="c-google"></section>
+
+    <!-- github -->
+    <section class="card" id="c-github"></section>
+
+    <!-- novo agente -->
+    <section class="card" id="c-agent">
+      <h3 class="ct"><svg class="ic"><use href="#i-bot"/></svg>Novo agente</h3>
+      <form id="f-agent" class="stack mt" autocomplete="off">
+        <div class="g3">
+          <div class="field"><label for="in-name">Nome</label><input id="in-name" class="inp" required placeholder="ex: grok-organizador" maxlength="60"></div>
+          <div class="field"><label for="in-prov">Provedor</label><select id="in-prov" class="inp"></select></div>
+          <div class="field"><label for="in-model">Modelo</label><select id="in-model" class="inp"></select></div>
+        </div>
+        <input id="in-model-x" class="inp" placeholder="Nome do modelo (ex: grok-3-fast)" hidden>
+        <div class="chks" id="in-conns"><span class="lbl">Conectores liberados</span></div>
+        <textarea id="in-sys" class="inp" rows="3" placeholder="System prompt (como o agente deve se comportar)"></textarea>
+        <div class="chks">
+          <span class="lbl">Permissões</span>
+          <label class="chk"><input type="checkbox" id="p-create" checked><i></i>criar arquivos</label>
+          <label class="chk"><input type="checkbox" id="p-modify" checked><i></i>modificar arquivos</label>
+          <label class="chk"><input type="checkbox" id="p-delete"><i></i>excluir arquivos</label>
+        </div>
+        <button class="btn pri block" id="btn-agent" type="submit">Criar agente</button>
+      </form>
+      <h4 class="h-label">Agentes cadastrados</h4>
+      <div id="agent-list"></div>
+    </section>
+  </section>
+
+  <!-- ================= demais abas (renderizadas via JS) ================= -->
+  <section class="view" id="v-agentes"></section>
+  <section class="view" id="v-skills"></section>
+  <section class="view" id="v-projetos"></section>
+  <section class="view" id="v-dispositivos"></section>
+  <section class="view" id="v-storage"></section>
+</div>
+
+<!-- ================= dock ================= -->
+<nav class="dock" id="dock" aria-label="Navegação principal">
+  <button data-act="go" data-tab="conexao" class="on"><svg class="ic"><use href="#i-plug"/></svg>Conexão</button>
+  <button data-act="go" data-tab="agentes"><svg class="ic"><use href="#i-bot"/></svg>Agentes</button>
+  <button data-act="go" data-tab="skills"><svg class="ic"><use href="#i-wand"/></svg>Skills</button>
+  <button data-act="go" data-tab="projetos"><svg class="ic"><use href="#i-folder"/></svg>Projetos</button>
+  <button data-act="go" data-tab="dispositivos"><svg class="ic"><use href="#i-phone"/></svg>Dispositivos</button>
+  <button data-act="go" data-tab="storage"><svg class="ic"><use href="#i-db"/></svg>Storage</button>
+</nav>
+
+<div class="bd" id="bd" data-act="close-sheet"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true"><div class="grab"></div><div id="sheet-body"></div></aside>
+<div class="dlg" id="dlg"><div class="box" role="alertdialog" aria-modal="true"><h4 id="dlg-t"></h4><p id="dlg-p"></p><div class="row"><button class="btn ghost sm" id="dlg-no">Cancelar</button><button class="btn danger sm" id="dlg-ok">Excluir</button></div></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="file-in" hidden>
+
+<script>
+/* =====================================================================
+   AutoClo · Agent Hub — lógica
+   ---------------------------------------------------------------------
+   • Fala com o seu backend (Agent Hub Backend) usando:
+       GET/POST  /api/agents, /api/skills, /api/projects, /api/tasks, /api/runs
+       GET       /api/device-jobs        (jobs do agente local do PC/celular)
+     — todas com  Authorization: Bearer <HUB_API_TOKEN>.
+   • Integrações OPCIONAIS (Google OAuth, GitHub App, webhook, R2). Se o seu
+     backend ainda não expõe esses endpoints, o painel mostra "indisponível"
+     em vez de fingir que funciona. Os caminhos esperados estão em CFG.ep.
+   • Sem URL/token salvos, abre em MODO DEMO (dados de exemplo, nada é enviado).
+   ===================================================================== */
+(() => {
+'use strict';
+
+const CFG = {
+  defaultBase: 'https://autoclo.vercel.app',
+  ep: {
+    githubStatus: '/api/auth/github/status',   // -> { connected, login, avatar }
+    githubLogin:  '/api/auth/github/login',    // redireciona para o GitHub
+    githubOut:    '/api/auth/github/disconnect',
+    googleStatus: '/api/auth/google/status',   // -> { connected, email }
+    googleLogin:  '/api/auth/google/login',
+    googleOut:    '/api/auth/google/disconnect',
+    events:       '/api/webhooks/github/events', // -> [{ type, at, repo }]
+    files:        '/api/storage/files'         // GET -> { bucket, files:[{key,size,lastModified}] }; POST {key,contentBase64,contentType}; DELETE ?key=
+  },
+  providers: {
+    grok:     { label: 'Grok (xAI)',            provider: 'openai_compatible', models: ['grok-3', 'grok-3-mini', 'grok-4'] },
+    claude:   { label: 'Claude (Anthropic)',    provider: 'anthropic',         models: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-4-5-20250929'] },
+    gemini:   { label: 'Gemini (Google)',       provider: 'gemini',            models: ['gemini-2.5-pro', 'gemini-2.5-flash'] },
+    deepseek: { label: 'DeepSeek',              provider: 'deepseek',          models: ['deepseek-chat', 'deepseek-reasoner'] },
+    custom:   { label: 'Outro (compatível OpenAI)', provider: 'openai_compatible', models: [] }
+  },
+  connectors: ['google_drive', 'github', 'device_bridge', 'r2'],
+  actions: ['create', 'read', 'modify', 'delete', 'list']
+};
+
+/* ------------------------- utilidades ------------------------- */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, c = '') => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(16).slice(2) + Date.now());
+const clone = o => (o === undefined || o === null) ? o : JSON.parse(JSON.stringify(o));
+const fmtDate = i => { try { return new Date(i).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
+const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage bloqueado */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
+};
+const stBadge = s => `<span class="badge sm st-${esc(s)}${s === 'running' ? ' live' : ''}">${esc(s)}</span>`;
+const empty = (t, d, icon = 'folder') => `<div class="empty">${ic(icon)}<b>${esc(t)}</b>${esc(d)}</div>`;
+const skel = (n = 2) => '<div class="sk"></div>'.repeat(n);
+
+function toast(msg, kind = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind; el.setAttribute('role', 'status');
+  el.innerHTML = `<i></i><span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, kind === 'err' ? 5200 : 2600);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* ignore */ } t.remove(); }
+  toast('Copiado para a área de transferência', 'ok');
+}
+function ask(title, text, okLabel = 'Excluir') {
+  return new Promise(res => {
+    $('#dlg-t').textContent = title; $('#dlg-p').textContent = text; $('#dlg-ok').textContent = okLabel;
+    const d = $('#dlg'); d.classList.add('on');
+    const done = v => { d.classList.remove('on'); $('#dlg-ok').onclick = $('#dlg-no').onclick = null; res(v); };
+    $('#dlg-ok').onclick = () => done(true); $('#dlg-no').onclick = () => done(false);
+    $('#dlg-no').focus();
+  });
+}
+async function busy(btn, fn) {
+  if (!btn) return fn();
+  const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = html; }
+}
+
+/* ------------------------- estado ------------------------- */
+const S = {
+  demo: true, base: CFG.defaultBase, token: '', conn: 'demo', connMsg: '',
+  agents: [], skills: [], projects: [], tasks: [], projectId: null, loaded: false,
+  jobs: null, files: null, bucket: null, github: null, google: null, events: null,
+  tab: 'conexao', task: null, run: null, auto: false, agentSheet: null, sheet: { scope: [], deps: [] }
+};
+const provLabel = a => (a.provider === 'openai_compatible' && /^grok/i.test(a.model)) ? 'grok' : a.provider;
+const agentName = id => (S.agents.find(a => a.id === id) || {}).name || '—';
+
+/* ------------------------- camada de API ------------------------- */
+class ApiError extends Error { constructor(m, s) { super(m); this.status = s; } }
+async function http(base, token, path, { method = 'GET', body } = {}) {
+  let res;
+  try {
+    res = await fetch(base.replace(/\/+$/, '') + path, {
+      method, headers: { 'content-type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch { throw new ApiError(`Não foi possível conectar em ${base}. Confira a URL, a internet e o CORS.`, 0); }
+  if (res.status === 204) return null;
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('json') ? await res.json().catch(() => null) : await res.text().catch(() => null);
+  if (!res.ok) throw new ApiError((data && data.error) || (res.status === 401 ? 'Token inválido (401).' : `Erro ${res.status}`), res.status);
+  return data;
+}
+const api = (p, o) => S.demo ? demo.handle(p, o || {}) : http(S.base, S.token, p, o);
+// integrações opcionais: undefined = o backend não expõe esse recurso
+const tryApi = async (p, o) => { try { return await api(p, o); } catch (e) { if ([0, 404, 405, 501].includes(e.status)) return undefined; throw e; } };
+
+/* =====================================================================
+   MODO DEMO — backend simulado em memória (mesmos formatos da API real)
+   ===================================================================== */
+const demo = (() => {
+  const ago = m => new Date(Date.now() - m * 60000).toISOString();
+  const db = {
+    agents: [{ id: 'ag-1', name: 'Back end', provider: 'gemini', model: 'gemini-3.8-flash', system_prompt: 'Você cuida da API e do banco.', is_active: true, created_at: ago(900),
+      permissions: { create: true, modify: true, delete: false, connectors: ['google_drive', 'github', 'device_bridge'] } }],
+    skills: [{ id: 'sk-1', name: 'organizador-de-arquivos', description: 'Organiza arquivos em pastas por tipo', instructions: 'Crie subpastas por extensão e nunca sobrescreva sem ler antes.', allowed_tools: ['file_action'], created_at: ago(800) }],
+    agentSkills: { 'ag-1': ['sk-1'] },
+    projects: [{ id: 'pr-1', name: 'Lançamento AutoClo', description: 'Automação do pipeline de entrega', created_at: ago(700) }],
+    tasks: [{ id: 'tk-1', project_id: 'pr-1', agent_id: 'ag-1', title: 'Organizar pasta Downloads', instructions: 'Organize os arquivos da pasta Downloads do Drive em subpastas por tipo.',
+      resource_scope: [{ connector: 'google_drive', pathPrefix: 'Downloads', actions: ['read', 'create', 'modify', 'list'] }], status: 'pending', depends_on: [], created_at: ago(600), updated_at: ago(600) }],
+    runs: {},
+    jobs: [
+      { id: 'jb-1', device_name: 'meu-notebook', action: 'list', resource_key: 'Documentos/', status: 'done', created_at: ago(14) },
+      { id: 'jb-2', device_name: 'meu-celular', action: 'read', resource_key: 'Notas/ideias.txt', status: 'claimed', created_at: ago(3) },
+      { id: 'jb-3', device_name: 'meu-notebook', action: 'create', resource_key: 'AutoClo/relatorio.md', status: 'pending', created_at: ago(1) }
+    ],
+    files: [
+      { key: 'autoclo/relatorios/q3.pdf', size: 482113, lastModified: ago(300) },
+      { key: 'autoclo/logs/agente-backend.log', size: 18344, lastModified: ago(90) },
+      { key: 'autoclo/assets/robo.png', size: 912400, lastModified: ago(2000) }
+    ],
+    github: { connected: true, login: 'luisspess', avatar: 'https://github.com/luisspess.png' },
+    google: { connected: false }, events: []
+  };
+  const script = [
+    { t: 'Vou começar listando o conteúdo da pasta para entender a estrutura atual.', c: { connector: 'google_drive', action: 'list', resource_key: 'Downloads' }, r: { files: [{ name: 'relatorio-q3.pdf' }, { name: 'foto-equipe.png' }, { name: 'planilha-custos.xlsx' }, { name: 'ideias.txt' }] } },
+    { t: 'Encontrei 4 arquivos de tipos diferentes. Vou criar subpastas por tipo.', c: { connector: 'google_drive', action: 'create', resource_key: 'Downloads/Documentos', args: { isFolder: true, name: 'Documentos' } }, r: { id: '1xAb9…', name: 'Documentos' } },
+    { t: 'Movendo os arquivos para as pastas certas (a ação fica registrada na auditoria).', c: { connector: 'google_drive', action: 'modify', resource_key: 'Downloads/relatorio-q3.pdf', args: { parents: ['Documentos'] } }, r: { ok: true } },
+    { done: 'Pasta Downloads organizada em 3 subpastas por tipo. 4 arquivos movidos, nenhum excluído.' }
+  ];
+  const mk = (arr, o) => { const x = { id: uid(), created_at: new Date().toISOString(), ...o }; arr.unshift(x); return x; };
+  const find = (arr, id) => { const x = arr.find(i => i.id === id); if (!x) throw new ApiError('Não encontrado.', 404); return x; };
+  const routes = [];
+  const R = (m, re, fn) => routes.push([m, re, fn]);
+
+  R('GET', /^\/api\/health$/, () => ({ ok: true, service: 'agent-hub-demo' }));
+  R('GET', /^\/api\/agents$/, () => db.agents);
+  R('POST', /^\/api\/agents$/, (_, b) => {
+    if (!b.name || !b.provider || !b.model) throw new ApiError('name, provider e model são obrigatórios.', 400);
+    if (db.agents.some(a => a.name === b.name)) throw new ApiError('Já existe um agente com esse nome.', 409);
+    return mk(db.agents, { name: b.name, provider: b.provider, model: b.model, system_prompt: b.systemPrompt || '', is_active: true, permissions: b.permissions || { create: true, modify: true, delete: false, connectors: [] } });
+  });
+  R('GET', /^\/api\/agents\/([^/]+)$/, m => ({ ...find(db.agents, m[1]), skills: (db.agentSkills[m[1]] || []).map(id => db.skills.find(s => s.id === id)).filter(Boolean) }));
+  R('PATCH', /^\/api\/agents\/([^/]+)$/, (m, b) => Object.assign(find(db.agents, m[1]), b));
+  R('DELETE', /^\/api\/agents\/([^/]+)$/, m => { db.agents = db.agents.filter(a => a.id !== m[1]); return null; });
+  R('POST', /^\/api\/agents\/([^/]+)\/skills\/([^/]+)$/, m => { const l = db.agentSkills[m[1]] = db.agentSkills[m[1]] || []; if (!l.includes(m[2])) l.push(m[2]); return null; });
+  R('DELETE', /^\/api\/agents\/([^/]+)\/skills\/([^/]+)$/, m => { db.agentSkills[m[1]] = (db.agentSkills[m[1]] || []).filter(i => i !== m[2]); return null; });
+  R('GET', /^\/api\/skills$/, () => db.skills);
+  R('POST', /^\/api\/skills$/, (_, b) => { if (!b.name) throw new ApiError('name é obrigatório.', 400); return mk(db.skills, { name: b.name, description: b.description || '', instructions: b.instructions || '', allowed_tools: b.allowedTools || [] }); });
+  R('DELETE', /^\/api\/skills\/([^/]+)$/, m => { db.skills = db.skills.filter(s => s.id !== m[1]); return null; });
+  R('GET', /^\/api\/projects$/, () => db.projects);
+  R('POST', /^\/api\/projects$/, (_, b) => { if (!b.name) throw new ApiError('name é obrigatório.', 400); return mk(db.projects, { name: b.name, description: b.description || '' }); });
+  R('GET', /^\/api\/projects\/([^/]+)\/tasks$/, m => db.tasks.filter(t => t.project_id === m[1]).slice().reverse());
+  R('POST', /^\/api\/tasks$/, (_, b) => {
+    if (!b.projectId || !b.title || !b.instructions) throw new ApiError('projectId, title e instructions são obrigatórios.', 400);
+    return mk(db.tasks, { project_id: b.projectId, agent_id: b.agentId || null, title: b.title, instructions: b.instructions, resource_scope: b.resourceScope || [], status: 'pending', depends_on: b.dependsOn || [], updated_at: new Date().toISOString() });
+  });
+  R('GET', /^\/api\/tasks\/([^/]+)$/, m => find(db.tasks, m[1]));
+  R('PATCH', /^\/api\/tasks\/([^/]+)\/assign$/, (m, b) => Object.assign(find(db.tasks, m[1]), { agent_id: b.agentId }));
+  R('POST', /^\/api\/runs$/, (_, b) => {
+    const t = find(db.tasks, b.taskId);
+    if (!t.agent_id) throw new ApiError('Tarefa sem agente designado. Atribua um agente antes de rodar.', 400);
+    const unmet = (t.depends_on || []).some(id => (db.tasks.find(x => x.id === id) || {}).status !== 'done');
+    if (unmet) throw new ApiError('Esta tarefa depende de outras que ainda não terminaram.', 409);
+    t.status = 'running';
+    const run = { id: uid(), task_id: t.id, agent_id: t.agent_id, status: 'running', step_count: 0, result: null, error: null, created_at: new Date().toISOString(), messages: [{ role: 'user', content: [{ type: 'text', text: t.instructions }] }] };
+    db.runs[run.id] = run; return run;
+  });
+  R('GET', /^\/api\/runs\/([^/]+)$/, m => find(Object.values(db.runs), m[1]));
+  R('POST', /^\/api\/runs\/([^/]+)\/step$/, m => {
+    const run = db.runs[m[1]]; if (!run) throw new ApiError('Execução não encontrada.', 404);
+    if (run.status !== 'running') return run;
+    const s = script[run.step_count]; run.step_count++;
+    const id = 'toolu_' + uid().slice(0, 8);
+    if (s.done) {
+      run.messages.push({ role: 'assistant', content: [{ type: 'tool_use', id, name: 'finish_task', input: { status: 'done', summary: s.done } }] });
+      run.status = 'done'; run.result = { summary: s.done };
+      Object.assign(find(db.tasks, run.task_id), { status: 'done' });
+    } else {
+      run.messages.push({ role: 'assistant', content: [{ type: 'text', text: s.t }, { type: 'tool_use', id, name: 'file_action', input: s.c }] });
+      run.messages.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: JSON.stringify(s.r), is_error: false }] });
+    }
+    return run;
+  });
+  R('GET', /^\/api\/device-jobs$/, () => db.jobs);
+  R('GET', /^\/api\/auth\/github\/status$/, () => db.github);
+  R('POST', /^\/api\/auth\/github\/disconnect$/, () => { db.github = { connected: false }; return db.github; });
+  R('GET', /^\/api\/auth\/github\/login$/, () => { db.github = { connected: true, login: 'luisspess', avatar: 'https://github.com/luisspess.png' }; return db.github; });
+  R('GET', /^\/api\/auth\/google\/status$/, () => db.google);
+  R('GET', /^\/api\/auth\/google\/login$/, () => { db.google = { connected: true, email: 'voce@gmail.com' }; return db.google; });
+  R('POST', /^\/api\/auth\/google\/disconnect$/, () => { db.google = { connected: false }; return db.google; });
+  R('GET', /^\/api\/webhooks\/github\/events$/, () => db.events);
+  R('POST', /^\/api\/webhooks\/github\/simulate$/, () => { db.events.unshift({ type: 'push', repo: 'luisspess/autoclo', at: new Date().toISOString() }); return db.events; });
+  R('GET', /^\/api\/storage\/files$/, () => ({ bucket: 'autoclo', files: db.files }));
+  R('POST', /^\/api\/storage\/files$/, (_, b) => { db.files.unshift({ key: b.key, size: Math.round((b.contentBase64 || '').length * .75), lastModified: new Date().toISOString() }); return { ok: true }; });
+  R('DELETE', /^\/api\/storage\/files$/, (_, __, q) => { db.files = db.files.filter(f => f.key !== q.get('key')); return null; });
+
+  async function handle(path, { method = 'GET', body } = {}) {
+    await sleep(110 + Math.random() * 140);
+    const [p, qs] = path.split('?');
+    for (const [m, re, fn] of routes) {
+      if (m !== method) continue;
+      const mt = p.match(re);
+      if (mt) return clone(await fn(mt, body, new URLSearchParams(qs || '')));
+    }
+    throw new ApiError('Rota não disponível no modo demo: ' + p, 404);
+  }
+  return { handle };
+})();
+
+/* =====================================================================
+   NAVEGAÇÃO
+   ===================================================================== */
+const TABS = ['conexao', 'agentes', 'skills', 'projetos', 'dispositivos', 'storage'];
+let poll = null;
+function go(tab) {
+  if (!TABS.includes(tab)) tab = 'conexao';
+  S.tab = tab;
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
+  $$('#dock button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  clearInterval(poll); poll = null;
+  ({ agentes: renderAgentsView, skills: renderSkills, projetos: renderProjects, dispositivos: loadDevices, storage: loadStorage }[tab] || (() => {}))();
+  if (tab === 'dispositivos') poll = setInterval(() => { if (!document.hidden) loadDevices(true); }, 6000);
+}
+
+/* =====================================================================
+   CONEXÃO
+   ===================================================================== */
+function renderConn() {
+  const st = $('#conn-status'), pill = $('#pill'), pt = $('#pill-t');
+  const m = {
+    demo:    ['demo', 'demo',  'check', 'Modo demo ativo — dados de exemplo. Informe URL e token para conectar de verdade.'],
+    testing: ['busy', 'testando', 'refresh', 'Testando conexão…'],
+    ok:      ['',     'conectado', 'check', 'Conectado com sucesso.'],
+    err:     ['err',  'offline', 'alert', S.connMsg || 'Falha ao conectar.']
+  }[S.conn];
+  pill.className = 'pill ' + m[0]; pt.textContent = m[1];
+  st.className = 'status ' + (S.conn === 'ok' ? '' : S.conn === 'testing' ? 'busy' : S.conn);
+  st.innerHTML = `<span>${ic(m[2], 'sm')}${esc(m[3])}</span>` +
+    (S.conn === 'ok' ? `<button class="lnk" style="font-size:12.5px;color:#8d96bd" data-act="use-demo">ver demo</button>` : '');
+  $('#hero-tag').textContent = S.conn === 'err' ? 'SEM CONEXÃO' : S.conn === 'demo' ? 'MODO DEMO · EXPLORE' : 'SISTEMA PRONTO · ATIVO';
+}
+async function saveAndTest(e) {
+  e && e.preventDefault();
+  let base = $('#in-base').value.trim(), token = $('#in-token').value.trim();
+  if (!base) { toast('Informe a URL do backend.', 'warn'); $('#in-base').focus(); return; }
+  if (!/^https?:\/\//i.test(base)) base = 'https://' + base;
+  if (!token) { toast('Informe o HUB_API_TOKEN.', 'warn'); $('#in-token').focus(); return; }
+  S.conn = 'testing'; renderConn();
+  const btn = $('#btn-test'); btn.disabled = true;
+  try {
+    await http(base, '', '/api/health');
+    await http(base, token, '/api/agents');          // valida o token e o banco
+    S.demo = false; S.base = base.replace(/\/+$/, ''); S.token = token;
+    store.set('autoclo.conn', { base: S.base, token, demo: false });
+    $('#in-base').value = S.base;
+    S.conn = 'ok'; resetData(); await bootstrap(); toast('Conectado ao backend', 'ok');
+  } catch (err) {
+    S.conn = S.demo ? 'err' : 'err'; S.connMsg = err.message;
+    renderConn(); toast(err.message, 'err');
+  } finally { btn.disabled = false; }
+}
+function useDemo() {
+  S.demo = true; S.conn = 'demo'; store.set('autoclo.conn', { base: S.base, token: '', demo: true });
+  resetData(); bootstrap();
+}
+function clearConn() {
+  store.del('autoclo.conn'); $('#in-base').value = CFG.defaultBase; $('#in-token').value = ''; S.base = CFG.defaultBase; S.token = '';
+  toast('Conexão removida deste navegador', 'info'); useDemo();
+}
+function resetData() { Object.assign(S, { agents: [], skills: [], projects: [], tasks: [], projectId: null, jobs: null, files: null, bucket: null, github: null, google: null, events: null, loaded: false }); }
+
+async function refreshCore() {
+  const [a, s, p] = await Promise.all([api('/api/agents'), api('/api/skills'), api('/api/projects')]);
+  S.agents = a; S.skills = s; S.projects = p; S.loaded = true;
+}
+async function bootstrap() {
+  renderAll();
+  try { await refreshCore(); if (!S.demo) S.conn = 'ok'; }
+  catch (e) { S.conn = 'err'; S.connMsg = e.message; }
+  renderAll(); loadIntegrations();
+}
+function renderAll() { renderConn(); renderInfra(); renderGoogle(); renderGithub(); renderAgentList(); if (S.tab === 'agentes') renderAgentsView(); if (S.tab === 'skills') renderSkills(); if (S.tab === 'projetos') renderProjects(); }
+
+async function loadIntegrations() {
+  const [gh, gg, ev, fl] = await Promise.all([tryApi(CFG.ep.githubStatus), tryApi(CFG.ep.googleStatus), tryApi(CFG.ep.events), tryApi(CFG.ep.files)].map(p => p.catch(() => undefined)));
+  S.github = gh; S.google = gg; S.events = ev;
+  if (fl) { S.bucket = fl.bucket; S.files = fl.files; } else { S.bucket = null; S.files = fl; }
+  renderInfra(); renderGoogle(); renderGithub();
+}
+
+/* ---------- infraestrutura ---------- */
+function renderInfra() {
+  const dbOk = S.demo || S.conn === 'ok';
+  const r2 = S.bucket ? `<span class="badge c">R2: Bucket ${esc(S.bucket)}</span>` : S.files === undefined && S.loaded ? `<span class="badge m" title="O backend não expõe ${CFG.ep.files}">R2: indisponível</span>` : `<span class="badge m">R2: verificando…</span>`;
+  $('#infra-badges').innerHTML = (dbOk ? `<span class="badge g">DB: Neon conectado</span>` : `<span class="badge a">DB: aguardando conexão</span>`) + r2;
+}
+
+/* ---------- Google ---------- */
+function renderGoogle() {
+  const g = S.google, c = $('#c-google');
+  const stt = g && g.connected ? `<span class="ok-t">Conectado${g.email ? ' · ' + esc(g.email) : ''}</span>` : g === undefined && S.loaded ? `<span class="badge m sm">indisponível no backend</span>` : `<span class="warn-t">Não conectado</span>`;
+  c.innerHTML = `<div class="ct-row"><h3 class="ct">${ic('google')}Google Drive (OAuth)</h3>${stt}</div>
+    <p class="sub" style="margin-bottom:14px">Faça login com sua conta Google para navegar e gerenciar arquivos</p>
+    ${g && g.connected
+      ? `<button class="btn google" data-act="google-out">Desconectar Google</button>`
+      : `<button class="btn google" data-act="google-in">${ic('google', 'sm')}Sign in with Google</button>`}`;
+}
+/* ---------- GitHub ---------- */
+function renderGithub() {
+  const g = S.github, c = $('#c-github'), base = S.base.replace(/\/+$/, '');
+  const connected = g && g.connected;
+  const head = connected
+    ? `<span class="badge g">GitHub conectado</span>`
+    : g === undefined && S.loaded ? `<span class="badge m">indisponível no backend</span>` : `<span class="badge a">GitHub não conectado</span>`;
+  const user = connected
+    ? `<div class="gh-user"><img src="${esc(g.avatar || '')}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar',textContent:'${esc((g.login || '?')[0]).toUpperCase()}'}))">${esc(g.login || '')}<button class="btn danger sm" data-act="gh-out">Desconectar GitHub</button></div>`
+    : `<button class="btn ghost sm" data-act="gh-in">${ic('gh', 'sm')}Conectar GitHub</button>`;
+  const url = (id, v) => `<div class="wrap"><input class="inp" id="${id}" value="${esc(v)}" readonly><button class="tail" data-act="copy" data-t="#${id}" aria-label="Copiar" title="Copiar">${ic('copy', 'sm')}</button></div>`;
+  const ev = Array.isArray(S.events) ? S.events : [];
+  c.innerHTML = `<div class="gh-head"><h3 class="ct">${ic('gh')}GitHub App &amp; Webhook</h3>${head}</div>
+    <div style="margin:14px 0 4px;display:flex;justify-content:flex-end">${user}</div>
+    <div class="g2 mt">
+      <div class="field"><label>Callback URL</label>${url('u-cb', base + '/api/auth/callback')}</div>
+      <div class="field"><label>Webhook URL</label>${url('u-wh', base + '/api/webhooks/github')}</div>
+    </div>
+    <div class="hook"><div><b>Eventos de Webhook recebidos</b><small>${S.events === undefined && S.loaded ? 'O backend não expõe a lista de eventos.' : ev.length ? ev.length + ' evento(s) recentes' : 'Nenhum evento de webhook recebido ainda.'}</small></div>
+      <button class="btn ghost sm" data-act="ev-refresh">${ic('refresh', 'xs')}Atualizar</button></div>
+    ${ev.length ? `<div class="events">${ev.slice(0, 6).map(e => `<div class="ev">${ic('gh', 'xs')}<code>${esc(e.type)}</code><span>${esc(e.repo || '')}</span><span>${fmtDate(e.at)}</span></div>`).join('')}</div>` : ''}`;
+}
+
+/* ---------- novo agente ---------- */
+function initAgentForm() {
+  $('#in-prov').innerHTML = Object.entries(CFG.providers).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('');
+  $('#in-conns').insertAdjacentHTML('beforeend', CFG.connectors.map(c => `<label class="chk"><input type="checkbox" value="${c}" checked><i></i>${c}</label>`).join(''));
+  const fill = () => {
+    const P = CFG.providers[$('#in-prov').value], sel = $('#in-model');
+    sel.innerHTML = P.models.map(m => `<option>${esc(m)}</option>`).join('') + (P.models.length ? '<option value="__custom">Outro…</option>' : '<option value="__custom">Digitar abaixo…</option>');
+    toggleX();
+  };
+  const toggleX = () => { const x = $('#in-model').value === '__custom'; $('#in-model-x').hidden = !x; if (x) $('#in-model-x').focus(); };
+  $('#in-prov').addEventListener('change', fill); $('#in-model').addEventListener('change', toggleX); fill();
+}
+async function createAgent(e) {
+  e.preventDefault();
+  const key = $('#in-prov').value, P = CFG.providers[key];
+  const model = $('#in-model').value === '__custom' ? $('#in-model-x').value.trim() : $('#in-model').value;
+  const name = $('#in-name').value.trim();
+  if (!name) { toast('Dê um nome ao agente.', 'warn'); return; }
+  if (!model) { toast('Informe o modelo.', 'warn'); return; }
+  await busy($('#btn-agent'), async () => {
+    try {
+      await api('/api/agents', { method: 'POST', body: { name, provider: P.provider, model, systemPrompt: $('#in-sys').value.trim(),
+        permissions: { create: $('#p-create').checked, modify: $('#p-modify').checked, delete: $('#p-delete').checked, connectors: $$('#in-conns input:checked').map(i => i.value) } } });
+      $('#in-name').value = ''; $('#in-sys').value = ''; toast(`Agente "${name}" criado`, 'ok');
+      S.agents = await api('/api/agents'); renderAgentList(); if (S.tab === 'agentes') renderAgentsView();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+function renderAgentList() {
+  const el = $('#agent-list');
+  if (!S.loaded) { el.innerHTML = skel(1); return; }
+  el.innerHTML = S.agents.length ? S.agents.map(a => `<div class="arow">
+      <div class="cell"><span class="k">Nome</span><b>${esc(a.name)}</b></div>
+      <div class="cell"><span class="k">Provedor</span>${esc(provLabel(a))}</div>
+      <div class="cell"><span class="k">Modelo</span>${esc(a.model)}</div>
+      <div class="cell"><span class="k">Ativo</span>${a.is_active ? 'sim' : 'não'}</div>
+      <button class="btn danger sm" data-act="del-agent" data-id="${esc(a.id)}">Excluir</button></div>`).join('')
+    : empty('Nenhum agente ainda', 'Preencha o formulário acima para criar o primeiro.', 'bot');
+}
+async function delAgent(id) {
+  const a = S.agents.find(x => x.id === id);
+  if (!await ask('Excluir agente?', `"${a ? a.name : ''}" será removido. Tarefas designadas a ele ficarão sem agente.`)) return;
+  await api('/api/agents/' + id, { method: 'DELETE' });
+  S.agents = S.agents.filter(x => x.id !== id); renderAgentList(); if (S.tab === 'agentes') renderAgentsView(); closeSheet(); toast('Agente excluído', 'ok');
+}
+
+/* =====================================================================
+   AGENTES (aba)
+   ===================================================================== */
+function renderAgentsView() {
+  const v = $('#v-agentes');
+  v.innerHTML = `<div class="card"><div class="ct-row"><h3 class="ct">${ic('bot')}Agentes</h3><button class="btn pri sm" data-act="new-agent">${ic('plus', 'xs')}Novo</button></div>
+    <p class="sub" style="margin-bottom:0">Cada agente é uma instância de um provedor de IA com permissões de arquivo e skills próprias. Toque em um para configurar.</p></div>` +
+    (!S.loaded ? skel(3) : S.agents.length ? S.agents.map(a => `<div class="item click" data-act="agent-open" data-id="${esc(a.id)}">
+      <div class="ico">${ic('bot')}</div>
+      <div class="main"><b>${esc(a.name)}</b><small>${esc(provLabel(a))} · ${esc(a.model)}</small></div>
+      <div class="end">${(a.permissions.connectors || []).slice(0, 2).map(c => `<span class="badge m sm">${esc(c)}</span>`).join('')}<span class="badge sm ${a.is_active ? 'st-done' : 'st-cancelled'}">${a.is_active ? 'ativo' : 'inativo'}</span>${ic('chev', 'sm')}</div></div>`).join('')
+      : `<div class="card">${empty('Nenhum agente ainda', 'Crie o primeiro na aba Conexão.', 'bot')}</div>`);
+}
+async function openAgent(id) {
+  openSheet(`<div class="grab" style="opacity:0"></div>${skel(3)}`);
+  S.agentSheet = await api('/api/agents/' + id); renderAgentSheet();
+}
+function renderAgentSheet() {
+  const a = S.agentSheet, p = a.permissions || {}, assigned = new Set((a.skills || []).map(s => s.id));
+  $('#sheet-body').innerHTML = `<div class="sh-t"><span>${esc(a.name)}</span><button class="sh-x" data-act="close-sheet" aria-label="Fechar">${ic('x', 'sm')}</button></div>
+    <p class="sub" style="margin-bottom:0">${esc(provLabel(a))} · <code>${esc(a.model)}</code></p>
+    <div class="sh-sec"><div class="item" style="margin-top:0"><div class="main"><b>Agente ativo</b><small>Inativos não podem receber execuções</small></div><label class="sw"><input type="checkbox" data-chg="active" ${a.is_active ? 'checked' : ''}><i></i></label></div></div>
+    <div class="sh-sec"><h4>Permissões de arquivo</h4><div class="chks">
+      ${['create', 'modify', 'delete'].map(k => `<label class="chk"><input type="checkbox" data-chg="perm" data-k="${k}" ${p[k] ? 'checked' : ''}><i></i>${{ create: 'criar', modify: 'modificar', delete: 'excluir' }[k]}</label>`).join('')}</div>
+      ${p.delete ? '' : '<p class="sub" style="margin:10px 0 0;font-size:12.5px">Exclusão exige liberação explícita — por segurança vem desligada.</p>'}</div>
+    <div class="sh-sec"><h4>Conectores liberados</h4><div class="chks">
+      ${CFG.connectors.map(c => `<label class="chk"><input type="checkbox" data-chg="conn" data-v="${c}" ${(p.connectors || []).includes(c) ? 'checked' : ''}><i></i>${c}</label>`).join('')}</div></div>
+    <div class="sh-sec"><h4>Skills do agente</h4>${S.skills.length ? `<div class="chips">${S.skills.map(s => `<button class="chip ${assigned.has(s.id) ? 'on' : ''}" data-act="skill-toggle" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>`
+      : '<p class="sub" style="margin:0">Nenhuma skill criada ainda. Crie na aba Skills.</p>'}</div>
+    ${a.system_prompt ? `<div class="sh-sec"><h4>System prompt</h4><div class="term" style="white-space:pre-wrap">${esc(a.system_prompt)}</div></div>` : ''}
+    <div class="sh-sec"><button class="btn danger block" data-act="del-agent" data-id="${esc(a.id)}">${ic('trash', 'sm')}Excluir agente</button></div>`;
+}
+async function patchAgent(body) {
+  const a = S.agentSheet; const upd = await api('/api/agents/' + a.id, { method: 'PATCH', body });
+  Object.assign(a, upd); const i = S.agents.findIndex(x => x.id === a.id); if (i > -1) S.agents[i] = { ...S.agents[i], ...upd };
+  renderAgentList(); if (S.tab === 'agentes') renderAgentsView();
+}
+
+/* =====================================================================
+   SKILLS
+   ===================================================================== */
+function renderSkills() {
+  const v = $('#v-skills');
+  v.innerHTML = `<div class="card"><h3 class="ct">${ic('wand')}Nova skill</h3>
+    <p class="sub">Uma skill é um bloco de instruções que entra no prompt do agente, mais as ferramentas que ela libera.</p>
+    <form id="f-skill" class="stack" autocomplete="off">
+      <div class="g2"><div class="field"><label for="sk-n">Nome</label><input id="sk-n" class="inp" required placeholder="ex: organizador-de-arquivos"></div>
+      <div class="field"><label for="sk-d">Descrição curta</label><input id="sk-d" class="inp" placeholder="o que ela faz"></div></div>
+      <div class="field"><label for="sk-i">Instruções (vão para o prompt do agente)</label><textarea id="sk-i" class="inp" rows="3" placeholder="Ex.: Ao organizar, crie subpastas por extensão e nunca sobrescreva sem ler antes."></textarea></div>
+      <label class="chk"><input type="checkbox" id="sk-t" checked><i></i>Libera acesso a arquivos (google_drive / github / device_bridge)</label>
+      <button class="btn pri block" id="btn-skill" type="submit">Criar skill</button></form></div>
+    <h4 class="h-label">Skills cadastradas</h4>` +
+    (!S.loaded ? skel(2) : S.skills.length ? S.skills.map(s => `<div class="item col"><div style="display:flex;align-items:center;gap:12px"><div class="ico">${ic('wand')}</div>
+      <div class="main"><b>${esc(s.name)}</b><small>${esc(s.description || 'sem descrição')}</small></div>
+      <button class="btn danger sm" data-act="del-skill" data-id="${esc(s.id)}" aria-label="Excluir skill">${ic('trash', 'xs')}</button></div>
+      ${s.instructions ? `<div class="term" style="white-space:pre-wrap;font-family:Inter,sans-serif;font-size:13px;color:#b6bfe6">${esc(s.instructions)}</div>` : ''}
+      <div class="chips">${(s.allowed_tools || []).length ? s.allowed_tools.map(t => `<span class="badge v sm">${esc(t)}</span>`).join('') : '<span class="badge m sm">sem ferramentas</span>'}</div></div>`).join('')
+      : `<div class="card">${empty('Nenhuma skill ainda', 'Crie a primeira acima e depois atribua a um agente.', 'wand')}</div>`);
+}
+async function createSkill(e) {
+  e.preventDefault();
+  await busy($('#btn-skill'), async () => {
+    try {
+      await api('/api/skills', { method: 'POST', body: { name: $('#sk-n').value.trim(), description: $('#sk-d').value.trim(), instructions: $('#sk-i').value.trim(), allowedTools: $('#sk-t').checked ? ['file_action'] : [] } });
+      toast('Skill criada', 'ok'); S.skills = await api('/api/skills'); renderSkills();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+/* =====================================================================
+   PROJETOS & TAREFAS
+   ===================================================================== */
+function renderProjects() {
+  const v = $('#v-projetos'), pj = S.projects.find(p => p.id === S.projectId);
+  v.innerHTML = `<div class="card"><h3 class="ct">${ic('folder')}Novo projeto</h3>
+    <p class="sub">Cada projeto agrupa tarefas — e cada tarefa tem um único agente, sem interferência entre eles.</p>
+    <form id="f-proj" class="g2" autocomplete="off"><div class="field"><label for="pj-n">Nome</label><input id="pj-n" class="inp" required></div>
+    <div class="field"><label for="pj-d">Descrição</label><input id="pj-d" class="inp"></div>
+    <button class="btn pri span2" id="btn-proj" type="submit">Criar projeto</button></form></div>
+    <h4 class="h-label">Projetos</h4>` +
+    (!S.loaded ? skel(2) : S.projects.length ? S.projects.map(p => `<div class="item click ${p.id === S.projectId ? 'sel' : ''}" data-act="proj-open" data-id="${esc(p.id)}"><div class="ico">${ic('folder')}</div>
+      <div class="main"><b>${esc(p.name)}</b><small>${esc(p.description || 'sem descrição')}</small></div><div class="end">${ic('chev', 'sm')}</div></div>`).join('')
+      : `<div class="card">${empty('Nenhum projeto ainda', 'Crie o primeiro acima.', 'folder')}</div>`) +
+    (pj ? `<div class="card" id="task-card"><div class="ct-row"><h3 class="ct">Tarefas · ${esc(pj.name)}</h3><button class="btn pri sm" data-act="new-task">${ic('plus', 'xs')}Tarefa</button></div><div id="task-list">${skel(2)}</div></div>` : '');
+  if (pj) loadTasks();
+}
+async function loadTasks() {
+  try { S.tasks = await api(`/api/projects/${S.projectId}/tasks`); } catch (e) { toast(e.message, 'err'); S.tasks = []; }
+  const el = $('#task-list'); if (!el) return;
+  el.innerHTML = S.tasks.length ? S.tasks.map(t => `<div class="item click" data-act="task-open" data-id="${esc(t.id)}"><div class="main"><b>${esc(t.title)}</b><small>${t.agent_id ? esc(agentName(t.agent_id)) : 'sem agente'}${(t.depends_on || []).length ? ' · depende de ' + t.depends_on.length : ''}</small></div><div class="end">${stBadge(t.status)}${ic('chev', 'sm')}</div></div>`).join('')
+    : empty('Nenhuma tarefa neste projeto', 'Crie uma tarefa e designe um agente.', 'wand');
+}
+async function createProject(e) {
+  e.preventDefault();
+  await busy($('#btn-proj'), async () => {
+    try { const p = await api('/api/projects', { method: 'POST', body: { name: $('#pj-n').value.trim(), description: $('#pj-d').value.trim() } });
+      S.projects = await api('/api/projects'); S.projectId = p.id; toast('Projeto criado', 'ok'); renderProjects();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+/* ---------- folha (sheet) ---------- */
+function openSheet(html) { $('#sheet-body').innerHTML = html; document.body.classList.add('sheet-open'); $('#sheet').setAttribute('aria-hidden', 'false'); }
+function closeSheet() { document.body.classList.remove('sheet-open'); $('#sheet').setAttribute('aria-hidden', 'true'); S.auto = false; S.task = null; S.run = null; S.agentSheet = null; }
+
+/* ---------- nova tarefa ---------- */
+function openNewTask() {
+  S.sheet = { scope: [], deps: [] };
+  openSheet(`<div class="sh-t"><span>Nova tarefa</span><button class="sh-x" data-act="close-sheet" aria-label="Fechar">${ic('x', 'sm')}</button></div>
+    <form id="f-task" class="stack mt" autocomplete="off">
+      <div class="field"><label for="t-title">Título</label><input id="t-title" class="inp" required placeholder="ex: Organizar pasta Downloads"></div>
+      <div class="field"><label for="t-agent">Agente designado</label><select id="t-agent" class="inp"><option value="">— sem agente ainda —</option>${S.agents.filter(a => a.is_active).map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(provLabel(a))})</option>`).join('')}</select></div>
+      <div class="field"><label for="t-inst">Instruções (o que o agente deve fazer)</label><textarea id="t-inst" class="inp" rows="4" required></textarea></div>
+      <div class="field"><label>Escopo de recursos <span style="color:var(--mute2)">— o que esta tarefa pode tocar (isola de outras tarefas/agentes)</span></label><div id="t-scope" class="stack" style="gap:10px"></div>
+        <button type="button" class="btn ghost sm" style="align-self:flex-start" data-act="scope-add">${ic('plus', 'xs')}regra de escopo</button></div>
+      <div class="field" id="t-deps-w"></div>
+      <button class="btn pri block" id="btn-task" type="submit">Criar tarefa</button></form>`);
+  renderScope(); renderDeps();
+}
+function renderScope() {
+  $('#t-scope').innerHTML = S.sheet.scope.length ? S.sheet.scope.map((r, i) => `<div class="item col" style="margin:0;gap:10px">
+    <div class="g2"><select class="inp" data-scope="${i}" data-f="connector">${CFG.connectors.filter(c => c !== 'r2').map(c => `<option ${r.connector === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <input class="inp" data-scope="${i}" data-f="pathPrefix" placeholder="prefixo do caminho" value="${esc(r.pathPrefix)}"></div>
+    <div class="chips">${CFG.actions.map(a => `<button type="button" class="chip ${r.actions.includes(a) ? 'on' : ''}" data-act="scope-act" data-i="${i}" data-a="${a}">${a}</button>`).join('')}
+    <button type="button" class="chip" style="margin-left:auto;color:var(--red)" data-act="scope-del" data-i="${i}">remover</button></div></div>`).join('')
+    : '<p class="sub" style="margin:0;font-size:12.5px">Sem regras: valem só as permissões globais do agente (menos isolado).</p>';
+}
+function renderDeps() {
+  const w = $('#t-deps-w'); if (!w) return;
+  w.innerHTML = S.tasks.length ? `<label>Depende de <span style="color:var(--mute2)">— precisa terminar antes desta começar</span></label><div class="chips">${S.tasks.map(t => `<button type="button" class="chip ${S.sheet.deps.includes(t.id) ? 'on' : ''}" data-act="dep-toggle" data-id="${esc(t.id)}">${esc(t.title)}</button>`).join('')}</div>` : '';
+}
+async function createTask(e) {
+  e.preventDefault();
+  await busy($('#btn-task'), async () => {
+    try {
+      await api('/api/tasks', { method: 'POST', body: { projectId: S.projectId, agentId: $('#t-agent').value || null, title: $('#t-title').value.trim(), instructions: $('#t-inst').value.trim(),
+        resourceScope: S.sheet.scope.filter(r => r.actions.length), dependsOn: S.sheet.deps } });
+      closeSheet(); toast('Tarefa criada', 'ok'); loadTasks();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+/* ---------- tarefa + execução ---------- */
+async function openTask(id) {
+  openSheet(skel(3)); S.run = null; S.auto = false;
+  S.task = await api('/api/tasks/' + id); renderTaskSheet();
+}
+function renderTaskSheet() {
+  const t = S.task, r = S.run;
+  $('#sheet-body').innerHTML = `<div class="sh-t"><span style="min-width:0;overflow-wrap:anywhere">${esc(t.title)}</span><button class="sh-x" data-act="close-sheet" aria-label="Fechar">${ic('x', 'sm')}</button></div>
+    <div style="margin-top:8px">${stBadge(t.status)}</div>
+    <p class="sub" style="margin:12px 0 0;white-space:pre-wrap">${esc(t.instructions)}</p>
+    <div class="sh-sec"><h4>Agente designado</h4><select class="inp" data-chg="assign">
+      <option value="">— nenhum —</option>${S.agents.map(a => `<option value="${esc(a.id)}" ${a.id === t.agent_id ? 'selected' : ''}>${esc(a.name)} (${esc(provLabel(a))})</option>`).join('')}</select></div>
+    ${(t.resource_scope || []).length ? `<div class="sh-sec"><h4>Escopo de recursos</h4><div class="stack" style="gap:8px">${t.resource_scope.map(s => `<div class="ev">${ic('shield', 'xs')}<code>${esc(s.connector)}</code><span style="color:var(--ink)">${esc(s.pathPrefix || '(qualquer caminho)')}</span><span>${esc((s.actions || []).join(', '))}</span></div>`).join('')}</div></div>` : ''}
+    <div class="sh-sec"><h4>Execução</h4>
+      ${!r ? `<button class="btn pri block" data-act="run-start" ${t.agent_id ? '' : 'disabled'}>${ic('play', 'sm')}${t.agent_id ? 'Iniciar execução' : 'Designe um agente primeiro'}</button>`
+      : `<div class="ct-row" style="margin-bottom:10px"><span>${stBadge(r.status)} <small style="color:var(--mute)">${r.step_count} passo(s)</small></span>
+          <span style="display:flex;gap:8px">${r.status === 'running' ? (S.auto ? `<button class="btn danger sm" data-act="run-stop">${ic('stop', 'xs')}Parar</button>` : `<button class="btn ghost sm" data-act="run-step">${ic('step', 'xs')}1 passo</button><button class="btn pri sm" data-act="run-auto">${ic('play', 'xs')}Rodar tudo</button>`) : `<button class="btn ghost sm" data-act="run-start">${ic('refresh', 'xs')}Nova execução</button>`}</span></div>
+        ${r.error ? `<div class="msg err"><div class="who">Erro</div><p>${esc(r.error)}</p></div>` : ''}
+        ${r.result ? `<div class="msg" style="border-color:rgba(52,211,153,.5)"><div class="who">Resumo final</div><p>${esc(r.result.summary)}</p></div>` : ''}
+        <div class="log mt" id="run-log">${r.messages.map(msgHtml).join('')}${S.auto ? '<div class="msg"><div class="who dots">executando</div></div>' : ''}</div>`}
+    </div>`;
+  const lg = $('#run-log'); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+function msgHtml(m) {
+  return m.content.map(b => {
+    if (b.type === 'text') return `<div class="msg ${m.role === 'user' ? 'user' : ''}"><div class="who">${m.role === 'user' ? 'Tarefa' : 'Agente'}</div><p>${esc(b.text)}</p></div>`;
+    if (b.type === 'tool_use') return `<div class="msg tool"><div class="who">${ic('wand', 'xs')}chamou <b style="color:var(--cyan)">${esc(b.name)}</b></div><pre>${esc(JSON.stringify(b.input, null, 2))}</pre></div>`;
+    if (b.type === 'tool_result') return `<div class="msg ${b.is_error ? 'err' : 'tool'}"><div class="who">${b.is_error ? 'erro da ferramenta' : 'resultado'}</div><pre>${esc(typeof b.content === 'string' ? b.content : JSON.stringify(b.content, null, 2))}</pre></div>`;
+    return '';
+  }).join('');
+}
+async function runStart() { S.run = await api('/api/runs', { method: 'POST', body: { taskId: S.task.id } }); S.task.status = 'running'; renderTaskSheet(); }
+async function runStep() { S.run = await api(`/api/runs/${S.run.id}/step`, { method: 'POST' }); await afterRun(); renderTaskSheet(); }
+async function runAuto() {
+  S.auto = true; renderTaskSheet();
+  try { let n = 0; while (S.auto && S.run.status === 'running' && n++ < 30) { S.run = await api(`/api/runs/${S.run.id}/step`, { method: 'POST' }); renderTaskSheet(); await sleep(450); } }
+  catch (e) { toast(e.message, 'err'); }
+  S.auto = false; await afterRun(); renderTaskSheet();
+}
+async function afterRun() { if (S.run.status !== 'running' && S.task) { try { S.task = await api('/api/tasks/' + S.task.id); } catch { /* ignore */ } loadTasks(); } }
+
+/* =====================================================================
+   DISPOSITIVOS
+   ===================================================================== */
+async function loadDevices(silent) {
+  const v = $('#v-dispositivos');
+  if (!silent || S.jobs === null) { S.jobs = S.jobs || null; }
+  if (S.tab === 'dispositivos' && (!v.innerHTML || !silent)) renderDevices();
+  try { S.jobs = await api('/api/device-jobs'); } catch (e) { S.jobs = []; if (!silent) toast(e.message, 'err'); }
+  if (S.tab === 'dispositivos') renderDevices();
+}
+function renderDevices() {
+  const v = $('#v-dispositivos'), base = S.demo ? CFG.defaultBase : S.base;
+  const cmd = `HUB_URL=${base} \\\nDEVICE_BRIDGE_TOKEN=<token-do-dispositivo> \\\nDEVICE_NAME=meu-notebook \\\nROOT_DIR=~/autoclo-arquivos \\\nnode device-agent/local-bridge-example.js`;
+  v.innerHTML = `<div class="card"><h3 class="ct">${ic('phone')}Dispositivos</h3>
+    <p class="sub">O backend roda na nuvem e <b>não</b> enxerga seu computador/celular. Um pequeno agente local — rodando na sua máquina — busca estes jobs e executa a ação lá. Rode no dispositivo:</p>
+    <div class="term"><button class="btn ghost sm copy" data-act="copy" data-v="${esc(cmd)}">${ic('copy', 'xs')}</button>${esc(cmd)}</div></div>
+    <div class="ct-row" style="margin-top:20px"><h4 class="h-label" style="margin:0">Jobs recentes</h4><button class="btn ghost sm" data-act="dev-refresh">${ic('refresh', 'xs')}Atualizar</button></div>` +
+    (S.jobs === null ? skel(3) : S.jobs.length ? S.jobs.map(j => `<div class="item"><div class="ico">${ic(/celular|phone/i.test(j.device_name) ? 'phone' : 'laptop')}</div>
+      <div class="main"><b>${esc(j.device_name)} · ${esc(j.action)}</b><small>${esc(j.resource_key)} · ${fmtDate(j.created_at)}</small></div><div class="end">${stBadge(j.status)}</div></div>`).join('')
+      : `<div class="card">${empty('Nenhum job ainda', 'Quando um agente usar o conector device_bridge, os jobs aparecem aqui.', 'phone')}</div>`);
+}
+
+/* =====================================================================
+   STORAGE (R2)
+   ===================================================================== */
+async function loadStorage() {
+  renderStorage();
+  try { const r = await tryApi(CFG.ep.files); if (r) { S.bucket = r.bucket; S.files = r.files; } else S.files = undefined; } catch (e) { toast(e.message, 'err'); S.files = []; }
+  renderStorage(); renderInfra();
+}
+function renderStorage() {
+  const v = $('#v-storage');
+  v.innerHTML = `<div class="card"><div class="ct-row"><h3 class="ct">${ic('db')}Storage</h3>${S.bucket ? `<span class="badge c">R2: ${esc(S.bucket)}</span>` : ''}</div>
+    <p class="sub">Arquivos gerados pelos agentes ficam no bucket R2 (compatível com S3).</p>
+    <div style="display:flex;gap:10px"><button class="btn pri sm" data-act="up-pick" ${S.files ? '' : 'disabled'}>${ic('upload', 'xs')}Enviar arquivo</button><button class="btn ghost sm" data-act="st-refresh">${ic('refresh', 'xs')}Atualizar</button></div></div>` +
+    (S.files === null ? skel(3) : S.files === undefined
+      ? `<div class="card">${empty('Storage indisponível neste backend', 'O backend não expõe ' + CFG.ep.files + '. Adicione essa rota (listar / enviar / excluir) para ver o bucket aqui.', 'db')}</div>`
+      : S.files.length ? S.files.map(f => `<div class="item"><div class="ico">${ic('file')}</div><div class="main"><b>${esc(f.key.split('/').pop())}</b><small>${esc(f.key)} · ${fmtSize(f.size)} · ${fmtDate(f.lastModified)}</small></div>
+        <div class="end"><button class="btn ghost sm" data-act="copy" data-v="${esc(f.key)}" aria-label="Copiar caminho">${ic('copy', 'xs')}</button><button class="btn danger sm" data-act="file-del" data-key="${esc(f.key)}" aria-label="Excluir">${ic('trash', 'xs')}</button></div></div>`).join('')
+      : `<div class="card">${empty('Bucket vazio', 'Envie o primeiro arquivo.', 'upload')}</div>`);
+}
+async function uploadFile(file) {
+  if (!file) return;
+  if (file.size > 4 * 1024 * 1024) { toast('Arquivo grande demais para envio direto (máx. 4 MB).', 'warn'); return; }
+  const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
+  await api(CFG.ep.files, { method: 'POST', body: { key: 'autoclo/uploads/' + file.name, contentBase64: b64, contentType: file.type || 'application/octet-stream' } });
+  toast('Arquivo enviado', 'ok'); loadStorage();
+}
+
+/* =====================================================================
+   AÇÕES (delegação de eventos)
+   ===================================================================== */
+const A = {
+  go: el => go(el.dataset.tab),
+  'toggle-token': () => { const i = $('#in-token'); i.type = i.type === 'password' ? 'text' : 'password'; $('#tok-ic use').setAttribute('href', i.type === 'password' ? '#i-lock' : '#i-eye'); },
+  'clear-conn': clearConn, 'use-demo': useDemo,
+  copy: el => copy(el.dataset.v ?? $(el.dataset.t).value),
+  'del-agent': el => delAgent(el.dataset.id),
+  'new-agent': () => { go('conexao'); setTimeout(() => $('#c-agent').scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); },
+  'agent-open': el => openAgent(el.dataset.id),
+  'skill-toggle': async el => {
+    const a = S.agentSheet, on = el.classList.contains('on');
+    await api(`/api/agents/${a.id}/skills/${el.dataset.id}`, { method: on ? 'DELETE' : 'POST' });
+    S.agentSheet = await api('/api/agents/' + a.id); renderAgentSheet();
+  },
+  'del-skill': async el => { if (!await ask('Excluir skill?', 'Ela será desvinculada de todos os agentes.')) return; await api('/api/skills/' + el.dataset.id, { method: 'DELETE' }); S.skills = await api('/api/skills'); renderSkills(); toast('Skill excluída', 'ok'); },
+  'proj-open': el => { S.projectId = S.projectId === el.dataset.id ? null : el.dataset.id; renderProjects(); },
+  'new-task': openNewTask, 'task-open': el => openTask(el.dataset.id),
+  'scope-add': () => { S.sheet.scope.push({ connector: 'google_drive', pathPrefix: '', actions: ['read', 'create', 'modify', 'list'] }); renderScope(); },
+  'scope-del': el => { S.sheet.scope.splice(+el.dataset.i, 1); renderScope(); },
+  'scope-act': el => { const r = S.sheet.scope[+el.dataset.i], a = el.dataset.a; r.actions = r.actions.includes(a) ? r.actions.filter(x => x !== a) : [...r.actions, a]; renderScope(); },
+  'dep-toggle': el => { const id = el.dataset.id, d = S.sheet.deps; S.sheet.deps = d.includes(id) ? d.filter(x => x !== id) : [...d, id]; renderDeps(); },
+  'run-start': () => runStart(), 'run-step': () => runStep(), 'run-auto': () => runAuto(), 'run-stop': () => { S.auto = false; },
+  'close-sheet': closeSheet,
+  'dev-refresh': () => loadDevices(), 'st-refresh': () => loadStorage(),
+  'up-pick': () => $('#file-in').click(),
+  'file-del': async el => { if (!await ask('Excluir arquivo?', el.dataset.key)) return; await api(CFG.ep.files + '?key=' + encodeURIComponent(el.dataset.key), { method: 'DELETE' }); toast('Arquivo excluído', 'ok'); loadStorage(); },
+  'gh-in': async () => { if (S.github === undefined) return toast('Este backend ainda não expõe a integração com o GitHub.', 'warn'); if (S.demo) { S.github = await api(CFG.ep.githubLogin); renderGithub(); return toast('GitHub conectado (demo)', 'ok'); } window.open(S.base + CFG.ep.githubLogin, '_blank', 'noopener'); },
+  'gh-out': async () => { if (!await ask('Desconectar GitHub?', 'O agente perde acesso aos repositórios.', 'Desconectar')) return; S.github = await api(CFG.ep.githubOut, { method: 'POST' }); renderGithub(); toast('GitHub desconectado', 'ok'); },
+  'google-in': async () => { if (S.google === undefined) return toast('Este backend ainda não expõe o login com Google.', 'warn'); if (S.demo) { S.google = await api(CFG.ep.googleLogin); renderGoogle(); return toast('Google conectado (demo)', 'ok'); } window.open(S.base + CFG.ep.googleLogin, '_blank', 'noopener'); },
+  'google-out': async () => { S.google = await api(CFG.ep.googleOut, { method: 'POST' }); renderGoogle(); toast('Google desconectado', 'ok'); },
+  'ev-refresh': async el => { const b = el; await busy(b, async () => { if (S.demo) await api('/api/webhooks/github/simulate', { method: 'POST' }); S.events = await tryApi(CFG.ep.events); renderGithub(); }); }
+};
+const C = {
+  active: async el => { await patchAgent({ is_active: el.checked }); toast(el.checked ? 'Agente ativado' : 'Agente desativado', 'ok'); },
+  perm: async el => { const p = { ...S.agentSheet.permissions, [el.dataset.k]: el.checked }; await patchAgent({ permissions: p }); renderAgentSheet(); },
+  conn: async el => { const cur = S.agentSheet.permissions.connectors || []; const next = el.checked ? [...new Set([...cur, el.dataset.v])] : cur.filter(c => c !== el.dataset.v); await patchAgent({ permissions: { ...S.agentSheet.permissions, connectors: next } }); },
+  assign: async el => { S.task = await api(`/api/tasks/${S.task.id}/assign`, { method: 'PATCH', body: { agentId: el.value || null } }); toast('Agente da tarefa atualizado', 'ok'); renderTaskSheet(); loadTasks(); }
+};
+const guard = fn => (...a) => Promise.resolve().then(() => fn(...a)).catch(err => toast(err.message || String(err), 'err'));
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const fn = A[el.dataset.act]; if (fn) { e.preventDefault(); guard(fn)(el, e); }
+});
+document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && C[el.dataset.chg]) guard(C[el.dataset.chg])(el); });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.scope !== undefined) S.sheet.scope[+el.dataset.scope][el.dataset.f] = el.value; });
+document.addEventListener('submit', e => {
+  const f = e.target.id, m = { 'f-conn': saveAndTest, 'f-agent': createAgent, 'f-skill': createSkill, 'f-proj': createProject, 'f-task': createTask }[f];
+  if (m) { e.preventDefault(); guard(m)(e); }
+});
+$('#file-in').addEventListener('change', e => { guard(uploadFile)(e.target.files[0]); e.target.value = ''; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#dlg').classList.contains('on')) $('#dlg-no').click(); else closeSheet(); } });
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t && t !== S.tab) go(t); });
+
+/* ---------- o robô acompanha o cursor com o olhar ---------- */
+(() => {
+  const face = $('#face'), bot = $('#bot'); if (!face || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  addEventListener('pointermove', e => {
+    const r = bot.getBoundingClientRect(); if (!r.width) return;
+    const cx = r.left + r.width / 2, cy = r.top + r.height * .36;
+    const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (innerWidth * .45))), dy = Math.max(-1, Math.min(1, (e.clientY - cy) / (innerHeight * .45)));
+    face.style.transform = `translate(${(dx * 5).toFixed(2)}px,${(dy * 3.5).toFixed(2)}px)`;
+  }, { passive: true });
+})();
+
+/* =====================================================================
+   INÍCIO
+   ===================================================================== */
+(function init() {
+  initAgentForm();
+  const saved = store.get('autoclo.conn', null);
+  if (saved && saved.base) { S.base = saved.base; if (saved.token && !saved.demo) { S.demo = false; S.token = saved.token; S.conn = 'testing'; } }
+  $('#in-base').value = S.base; if (!S.demo) $('#in-token').value = S.token;
+  const t = location.hash.slice(1); go(TABS.includes(t) ? t : 'conexao');
+  window.scrollTo(0, 0);
+  bootstrap();
+})();
+})();
+</script>
+</body>
+</html>

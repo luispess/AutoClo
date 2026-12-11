@@ -1,4 +1,5 @@
 export default function StatusBadge({ status }) {
   if (!status) return null;
-  return <span className={`badge ${status}`}>{status}</span>;
+  const cls = `badge sm st-${status}${status === 'running' ? ' live' : ''}`;
+  return <span className={cls}>{status}</span>;
 }

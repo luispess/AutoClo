@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
+import Icon from '../components/Icon.jsx';
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
@@ -28,6 +30,8 @@ export default function Storage() {
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
+  const [confirmKey, setConfirmKey] = useState(null);
+  const filePickRef = useRef(null);
 
   const loadObjects = useCallback(async (activePrefix) => {
     setLoadingObjects(true);
@@ -104,6 +108,7 @@ export default function Storage() {
         content: '',
         isBase64: false,
       });
+      if (filePickRef.current) filePickRef.current.value = '';
       await loadObjects(prefix);
     } catch (err) {
       setError(err);
@@ -144,13 +149,14 @@ export default function Storage() {
     }
   }
 
-  async function handleDelete(key) {
-    if (!confirm(`Excluir "${key}" do bucket R2?`)) return;
-    setBusyKey(key);
+  async function confirmDelete() {
+    if (!confirmKey) return;
+    setBusyKey(confirmKey);
     setError(null);
     try {
-      await api.storage.remove(key);
-      if (preview?.key === key) setPreview(null);
+      await api.storage.remove(confirmKey);
+      if (preview?.key === confirmKey) setPreview(null);
+      setConfirmKey(null);
       await loadObjects(prefix);
     } catch (err) {
       setError(err);
@@ -164,247 +170,247 @@ export default function Storage() {
   const isNeonConnected = db?.provider === 'neon' && db?.connected;
 
   return (
-    <div>
-      <div className="subnav-tabs" aria-label="Alternar armazenamento">
-        <Link to="/storage" className="subnav-tab active">Neon &amp; R2 Storage</Link>
-        <Link to="/drive" className="subnav-tab">Google Drive</Link>
+    <section className="view on">
+      <div className="chips mt" aria-label="Alternar armazenamento">
+        <Link to="/storage" className="chip on">
+          Neon &amp; R2 Storage
+        </Link>
+        <Link to="/drive" className="chip">
+          Google Drive
+        </Link>
       </div>
 
-      <h2>Banco Neon &amp; R2 Storage</h2>
-      <p className="muted">
-        Gerencie a persistência no PostgreSQL Neon e os arquivos armazenados no Cloudflare R2 Object Storage.
-      </p>
-      <ErrorBox error={error} />
+      <div className="card">
+        <div className="ct-row">
+          <h3 className="ct">
+            <Icon name="db" />
+            Storage
+          </h3>
+          {bucket && <span className="badge c">R2: {bucket}</span>}
+        </div>
+        <p className="sub">
+          Persistência no PostgreSQL Neon e arquivos gerados pelos agentes no Cloudflare R2 Object Storage.
+        </p>
 
-      <div className="grid-2">
-        <div className="card">
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-            <h3 style={{ margin: 0 }}>Banco de Dados (Neon)</h3>
-            {loading ? (
-              <span className="badge pending">verificando</span>
-            ) : (
-              <span className={`badge ${isNeonConnected ? 'ok' : db?.configured ? 'err' : 'waiting_input'}`}>
+        <div className="badges" style={{ marginTop: 0 }}>
+          {loading ? (
+            <span className="badge m">Verificando infraestrutura...</span>
+          ) : (
+            <>
+              <span className={`badge ${isNeonConnected ? 'g' : db?.configured ? 'r' : 'a'}`}>
+                DB:{' '}
                 {isNeonConnected
                   ? 'Neon conectado'
                   : db?.configured
                     ? 'Erro no Neon'
                     : 'Modo memória'}
               </span>
-            )}
-          </div>
-          {!loading && db && (
-            <>
-              <p className="muted" style={{ marginBottom: 6 }}>
-                Provedor ativo: <code>{db.provider}</code>
-              </p>
-              {!db.configured && (
-                <p className="muted" style={{ margin: 0 }}>
-                  Defina <code>DATABASE_URL</code> com a connection string do Neon para persistência em produção.
-                </p>
-              )}
-              {db.error && (
-                <p className="muted" style={{ color: 'var(--err)', margin: 0 }}>
-                  {db.error}
-                </p>
-              )}
+              <span className={`badge ${r2?.configured ? 'c' : 'a'}`}>
+                R2: {r2?.configured ? `Bucket ${r2.bucket}` : 'Não configurado'}
+              </span>
             </>
           )}
         </div>
 
-        <div className="card">
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-            <h3 style={{ margin: 0 }}>Cloudflare R2 Storage</h3>
-            {loading ? (
-              <span className="badge pending">verificando</span>
-            ) : (
-              <span className={`badge ${r2?.configured ? 'ok' : 'waiting_input'}`}>
-                {r2?.configured ? 'R2 configurado' : 'Não configurado'}
-              </span>
-            )}
-          </div>
-          {!loading && r2 && (
-            <>
-              {r2.configured ? (
-                <div className="col" style={{ gap: 4 }}>
-                  <span className="muted">Bucket: <code>{r2.bucket}</code></span>
-                  <span className="muted">Endpoint: <code>{r2.endpoint}</code></span>
-                  {r2.publicUrl && <span className="muted">URL pública: <code>{r2.publicUrl}</code></span>}
-                </div>
-              ) : (
-                <p className="muted" style={{ margin: 0 }}>
-                  Variáveis pendentes: <code>{(r2.missing || []).join(', ')}</code>.
-                </p>
-              )}
-            </>
-          )}
-        </div>
+        {!loading && db?.error && <p className="sub" style={{ color: 'var(--red)' }}>{db.error}</p>}
+        {!loading && r2 && !r2.configured && (
+          <p className="sub" style={{ marginBottom: 0 }}>
+            Variáveis pendentes no R2: <code>{(r2.missing || []).join(', ')}</code>.
+          </p>
+        )}
       </div>
+
+      <ErrorBox error={error} />
 
       {r2?.configured && (
         <>
           <form className="card" onSubmit={handleUpload}>
-            <h3 style={{ marginTop: 0 }}>Enviar / criar objeto no R2</h3>
-            <div className="grid-2" style={{ marginBottom: 12 }}>
-              <div className="col">
-                <label>Chave (caminho do objeto)</label>
+            <h3 className="ct">
+              <Icon name="upload" />
+              Enviar / criar objeto no R2
+            </h3>
+            <div className="stack mt">
+              <div className="g2">
+                <div className="field">
+                  <label htmlFor="st-key">Chave (caminho do objeto)</label>
+                  <input
+                    id="st-key"
+                    className="inp"
+                    value={form.key}
+                    onChange={(e) => setForm({ ...form, key: e.target.value })}
+                    placeholder="ex: docs/resumo.txt"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="st-ct">Content-Type</label>
+                  <input
+                    id="st-ct"
+                    className="inp"
+                    value={form.contentType}
+                    onChange={(e) => setForm({ ...form, contentType: e.target.value })}
+                    placeholder="text/plain; charset=utf-8"
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="st-file">Arquivo local (opcional)</label>
                 <input
-                  value={form.key}
-                  onChange={(e) => setForm({ ...form, key: e.target.value })}
-                  placeholder="ex: docs/resumo.txt"
-                  required
+                  id="st-file"
+                  ref={filePickRef}
+                  className="inp"
+                  type="file"
+                  onChange={handleFilePick}
                 />
               </div>
-              <div className="col">
-                <label>Content-Type</label>
-                <input
-                  value={form.contentType}
-                  onChange={(e) => setForm({ ...form, contentType: e.target.value })}
-                  placeholder="text/plain; charset=utf-8"
+              <div className="field">
+                <label htmlFor="st-body">
+                  Conteúdo {form.isBase64 ? '(codificado em base64)' : '(texto ou JSON)'}
+                </label>
+                <textarea
+                  id="st-body"
+                  className="inp"
+                  value={form.content}
+                  onChange={(e) => setForm({ ...form, content: e.target.value })}
+                  placeholder="Conteúdo do objeto..."
                 />
               </div>
-            </div>
-            <div className="col" style={{ marginBottom: 12 }}>
-              <label>Arquivo local (opcional)</label>
-              <input type="file" onChange={handleFilePick} />
-            </div>
-            <div className="col" style={{ marginBottom: 14 }}>
-              <label>
-                Conteúdo {form.isBase64 ? '(codificado em base64)' : '(texto ou JSON)'}
-              </label>
-              <textarea
-                value={form.content}
-                onChange={(e) => setForm({ ...form, content: e.target.value })}
-                placeholder="Conteúdo do objeto..."
-              />
-            </div>
-            <div className="row btn-row-mobile">
-              <button type="submit" disabled={saving}>
-                {saving ? 'Enviando...' : 'Salvar no R2'}
-              </button>
-              {form.isBase64 && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setForm({ ...form, content: '', isBase64: false })}
-                >
-                  Alternar para texto
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="submit" className="btn pri sm" disabled={saving}>
+                  <Icon name="upload" size="xs" />
+                  {saving ? 'Enviando...' : 'Salvar no R2'}
                 </button>
-              )}
+                {form.isBase64 && (
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => setForm({ ...form, content: '', isBase64: false })}
+                  >
+                    Alternar para texto
+                  </button>
+                )}
+              </div>
             </div>
           </form>
 
           {preview && (
             <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-                <h3 style={{ margin: 0 }}>Visualização: <code>{preview.key}</code></h3>
-                <button type="button" className="secondary" onClick={() => setPreview(null)}>
+              <div className="ct-row">
+                <h3 className="ct">
+                  <Icon name="file" />
+                  Visualização
+                </h3>
+                <button type="button" className="btn ghost sm" onClick={() => setPreview(null)}>
                   Fechar
                 </button>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
-                Tipo: <code>{preview.contentType}</code> · Tamanho: {formatBytes(preview.size)}
+              <p className="sub">
+                <code>{preview.key}</code> · <code>{preview.contentType}</code> ·{' '}
+                {formatBytes(preview.size)}
               </p>
               {preview.encoding === 'utf8' ? (
-                <div className="msg-block">
-                  <pre>{preview.content}</pre>
-                </div>
+                <div className="term">{preview.content}</div>
               ) : (
-                <p className="muted" style={{ marginBottom: 0 }}>
-                  Arquivo binário ({formatBytes(preview.size)}). Use o botão Baixar para fazer o download via URL assinada.
+                <p className="sub" style={{ marginBottom: 0 }}>
+                  Arquivo binário ({formatBytes(preview.size)}). Use o botão Baixar para download via URL assinada.
                 </p>
               )}
             </div>
           )}
 
-          <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>
-                Objetos {bucket ? `(${bucket})` : ''}
-              </h3>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => loadObjects(prefix)}
-                disabled={loadingObjects}
-              >
-                {loadingObjects ? 'Atualizando...' : 'Atualizar'}
-              </button>
-            </div>
-
-            <form className="row" onSubmit={handleFilter} style={{ marginBottom: 14 }}>
-              <input
-                style={{ flex: '1 1 220px' }}
-                value={prefix}
-                onChange={(e) => setPrefix(e.target.value)}
-                placeholder="Filtrar por prefixo (ex: docs/)"
-              />
-              <button type="submit" className="secondary" disabled={loadingObjects}>
-                Filtrar
-              </button>
-            </form>
-
-            {objects.length === 0 ? (
-              <p className="muted" style={{ marginBottom: 0 }}>
-                Nenhum objeto encontrado neste bucket{prefix ? ` com prefixo "${prefix}"` : ''}.
-              </p>
-            ) : (
-              <div className="table-wrap">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>Chave</th>
-                      <th>Tamanho</th>
-                      <th>Atualizado em</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {objects.map((obj) => (
-                      <tr key={obj.key}>
-                        <td data-label="Chave" className="resource-cell">
-                          <code>{obj.key}</code>
-                        </td>
-                        <td data-label="Tamanho">{formatBytes(obj.size)}</td>
-                        <td data-label="Atualizado em">
-                          {obj.lastModified ? new Date(obj.lastModified).toLocaleString('pt-BR') : '—'}
-                        </td>
-                        <td className="td-actions">
-                          <div className="row btn-row-mobile" style={{ justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={busyKey === obj.key}
-                              onClick={() => handleRead(obj.key)}
-                            >
-                              Ler
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={busyKey === obj.key}
-                              onClick={() => handleDownload(obj.key)}
-                            >
-                              Baixar
-                            </button>
-                            <button
-                              type="button"
-                              className="danger"
-                              disabled={busyKey === obj.key}
-                              onClick={() => handleDelete(obj.key)}
-                            >
-                              Excluir
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="ct-row mt2">
+            <h4 className="h-label" style={{ margin: 0 }}>
+              Objetos {bucket ? `(${bucket})` : ''}
+            </h4>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => loadObjects(prefix)}
+              disabled={loadingObjects}
+            >
+              <Icon name="refresh" size="xs" />
+              {loadingObjects ? '...' : 'Atualizar'}
+            </button>
           </div>
+
+          <form className="g2 mt" onSubmit={handleFilter}>
+            <input
+              className="inp"
+              value={prefix}
+              onChange={(e) => setPrefix(e.target.value)}
+              placeholder="Filtrar por prefixo (ex: docs/)"
+            />
+            <button type="submit" className="btn ghost" disabled={loadingObjects}>
+              Filtrar
+            </button>
+          </form>
+
+          {objects.length === 0 ? (
+            <div className="card">
+              <div className="empty">
+                <Icon name="upload" />
+                <b>Bucket vazio</b>
+                Nenhum objeto encontrado{prefix ? ` com prefixo "${prefix}"` : ''}.
+              </div>
+            </div>
+          ) : (
+            objects.map((obj) => (
+              <div key={obj.key} className="item">
+                <div className="ico">
+                  <Icon name="file" />
+                </div>
+                <div className="main">
+                  <b>{obj.key.split('/').pop()}</b>
+                  <small>
+                    {obj.key} · {formatBytes(obj.size)}
+                    {obj.lastModified
+                      ? ` · ${new Date(obj.lastModified).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`
+                      : ''}
+                  </small>
+                </div>
+                <div className="end">
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    disabled={busyKey === obj.key}
+                    onClick={() => handleRead(obj.key)}
+                  >
+                    Ler
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    disabled={busyKey === obj.key}
+                    onClick={() => handleDownload(obj.key)}
+                  >
+                    Baixar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn danger sm"
+                    disabled={busyKey === obj.key}
+                    onClick={() => setConfirmKey(obj.key)}
+                    aria-label={`Excluir ${obj.key}`}
+                  >
+                    <Icon name="trash" size="xs" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmKey)}
+        title="Excluir arquivo?"
+        message={`Deseja excluir "${confirmKey || ''}" do bucket R2?`}
+        confirmLabel="Excluir"
+        danger
+        busy={Boolean(confirmKey && busyKey === confirmKey)}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmKey(null)}
+      />
+    </section>
   );
 }

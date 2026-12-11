@@ -11,6 +11,7 @@ import {
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
+import Icon from '../components/Icon.jsx';
 
 export default function Drive() {
   const [needsAuth, setNeedsAuth] = useState(!getGoogleDriveAccessToken());
@@ -39,22 +40,25 @@ export default function Drive() {
   });
   const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const loadFiles = useCallback(async (q = search) => {
-    if (!getGoogleDriveAccessToken()) return;
-    setLoadingFiles(true);
-    setError(null);
-    try {
-      const res = await api.drive.list(q);
-      setFiles(Array.isArray(res.files) ? res.files : []);
-    } catch (err) {
-      if (err.status === 401) {
-        setNeedsAuth(true);
+  const loadFiles = useCallback(
+    async (q = search) => {
+      if (!getGoogleDriveAccessToken()) return;
+      setLoadingFiles(true);
+      setError(null);
+      try {
+        const res = await api.drive.list(q);
+        setFiles(Array.isArray(res.files) ? res.files : []);
+      } catch (err) {
+        if (err.status === 401) {
+          setNeedsAuth(true);
+        }
+        setError(err);
+      } finally {
+        setLoadingFiles(false);
       }
-      setError(err);
-    } finally {
-      setLoadingFiles(false);
-    }
-  }, [search]);
+    },
+    [search]
+  );
 
   useEffect(() => {
     const unsub = initGoogleDriveAuth(
@@ -190,219 +194,221 @@ export default function Drive() {
   }
 
   return (
-    <div>
-      <div className="subnav-tabs" aria-label="Alternar armazenamento">
-        <Link to="/storage" className="subnav-tab">Neon &amp; R2 Storage</Link>
-        <Link to="/drive" className="subnav-tab active">Google Drive</Link>
+    <section className="view on">
+      <div className="chips mt" aria-label="Alternar armazenamento">
+        <Link to="/storage" className="chip">
+          Neon &amp; R2 Storage
+        </Link>
+        <Link to="/drive" className="chip on">
+          Google Drive
+        </Link>
       </div>
 
-      <h2>Google Drive</h2>
-      <p className="muted">
-        Conecte sua conta Google para listar, ler, criar, editar e mover arquivos para a lixeira, além de liberar acesso ao conector <code>google_drive</code> para seus agentes.
-      </p>
-      <ErrorBox error={error} />
-
       <div className="card">
+        <div className="ct-row">
+          <h3 className="ct">
+            <Icon name="google" />
+            Google Drive (OAuth)
+          </h3>
+          <span className={!needsAuth ? 'ok-t' : 'warn-t'}>
+            {!needsAuth ? 'Drive conectado' : 'Não conectado'}
+          </span>
+        </div>
+        <p className="sub">
+          Conecte sua conta Google para listar, ler, criar, editar e mover arquivos para a lixeira, ou liberar acesso ao conector <code>google_drive</code>.
+        </p>
         {needsAuth ? (
-          <div className="col" style={{ gap: 12, alignItems: 'flex-start' }}>
-            <div className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <h3 style={{ margin: 0 }}>Autenticação Google</h3>
-              <span className="badge waiting_input">Não conectado</span>
-            </div>
-            <p className="muted" style={{ margin: 0 }}>
-              Faça login com o Google para conceder permissão de acesso aos seus arquivos do Google Drive nesta sessão.
-            </p>
-            <GoogleSignInButton onClick={handleLogin} loading={isLoggingIn} />
-          </div>
+          <GoogleSignInButton onClick={handleLogin} loading={isLoggingIn} />
         ) : (
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <div className="row" style={{ gap: 10 }}>
-              {user?.photoURL && (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || user.email || 'Google'}
-                  referrerPolicy="no-referrer"
-                  style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--border)' }}
-                />
+          <div className="ct-row">
+            <div className="gh-user">
+              {user?.photoURL ? (
+                <img src={user.photoURL} alt={user.displayName || 'Google'} referrerPolicy="no-referrer" />
+              ) : (
+                <span className="avatar">
+                  {(user?.displayName || user?.email || 'G')[0].toUpperCase()}
+                </span>
               )}
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{user?.displayName || 'Conta Google conectada'}</div>
-                <div className="muted">{user?.email || 'Token ativo na sessão atual'}</div>
+                <div style={{ fontWeight: 600 }}>{user?.displayName || 'Conta Google'}</div>
+                <small style={{ color: 'var(--mute)' }}>{user?.email || 'Token ativo na sessão'}</small>
               </div>
             </div>
-            <div className="row">
-              <span className="badge ok">Drive conectado</span>
-              <button type="button" className="danger" onClick={handleLogout}>
-                Sair do Google
-              </button>
-            </div>
+            <button type="button" className="btn danger sm" onClick={handleLogout}>
+              Sair do Google
+            </button>
           </div>
         )}
       </div>
 
+      <ErrorBox error={error} />
+
       {!needsAuth && (
         <>
           <form className="card" onSubmit={handleCreate}>
-            <h3 style={{ marginTop: 0 }}>Criar arquivo ou pasta no Google Drive</h3>
-            <div className="grid-2" style={{ marginBottom: 12 }}>
-              <div className="col">
-                <label>Nome</label>
+            <h3 className="ct">
+              <Icon name="plus" />
+              Criar arquivo ou pasta no Drive
+            </h3>
+            <div className="stack mt">
+              <div className="field">
+                <label htmlFor="dr-name">Nome</label>
                 <input
+                  id="dr-name"
+                  className="inp"
                   value={createForm.name}
                   onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                   placeholder="ex: resumo-projeto.txt"
                   required
                 />
               </div>
-              <div className="col" style={{ justifyContent: 'flex-end' }}>
-                <label className="row" style={{ gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    checked={createForm.isFolder}
-                    onChange={(e) => setCreateForm({ ...createForm, isFolder: e.target.checked })}
-                  />
-                  Criar como pasta
-                </label>
-              </div>
-            </div>
-            {!createForm.isFolder && (
-              <div className="col" style={{ marginBottom: 14 }}>
-                <label>Conteúdo inicial (texto)</label>
-                <textarea
-                  value={createForm.content}
-                  onChange={(e) => setCreateForm({ ...createForm, content: e.target.value })}
-                  placeholder="Conteúdo do arquivo..."
+              <label className="chk">
+                <input
+                  type="checkbox"
+                  checked={createForm.isFolder}
+                  onChange={(e) => setCreateForm({ ...createForm, isFolder: e.target.checked })}
                 />
-              </div>
-            )}
-            <button type="submit" disabled={creating}>
-              {creating ? 'Criando...' : createForm.isFolder ? 'Criar pasta' : 'Criar arquivo'}
-            </button>
+                <i />
+                Criar como pasta
+              </label>
+              {!createForm.isFolder && (
+                <div className="field">
+                  <label htmlFor="dr-content">Conteúdo inicial (texto)</label>
+                  <textarea
+                    id="dr-content"
+                    className="inp"
+                    value={createForm.content}
+                    onChange={(e) => setCreateForm({ ...createForm, content: e.target.value })}
+                    placeholder="Conteúdo do arquivo..."
+                  />
+                </div>
+              )}
+              <button type="submit" className="btn pri block" disabled={creating}>
+                {creating ? <span className="spin" /> : createForm.isFolder ? 'Criar pasta' : 'Criar arquivo'}
+              </button>
+            </div>
           </form>
 
           {preview && (
             <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-                <h3 style={{ margin: 0 }}>Arquivo: <code>{preview.file.name}</code></h3>
-                <button type="button" className="secondary" onClick={() => setPreview(null)}>
+              <div className="ct-row">
+                <h3 className="ct">
+                  <Icon name="file" />
+                  {preview.file.name}
+                </h3>
+                <button type="button" className="btn ghost sm" onClick={() => setPreview(null)}>
                   Fechar
                 </button>
               </div>
-              <p className="muted" style={{ marginTop: 0 }}>
+              <p className="sub">
                 Tipo: <code>{preview.file.mimeType}</code>
               </p>
               {preview.file.mimeType?.startsWith('application/vnd.google-apps.') ? (
-                <div className="msg-block">
-                  <pre>{preview.content}</pre>
-                </div>
+                <div className="term">{preview.content}</div>
               ) : (
-                <>
-                  <div className="col" style={{ marginBottom: 12 }}>
-                    <label>Conteúdo (edite abaixo e confirme para sobrescrever no Drive)</label>
+                <div className="stack">
+                  <div className="field">
+                    <label>Conteúdo (edite e confirme para sobrescrever no Drive)</label>
                     <textarea
+                      className="inp"
                       value={editContent}
                       onChange={(e) => setEditContent(e.target.value)}
                       rows={8}
                     />
                   </div>
-                  <button type="button" onClick={requestModifyConfirmation}>
+                  <button type="button" className="btn pri block" onClick={requestModifyConfirmation}>
                     Salvar alterações no Drive
                   </button>
-                </>
+                </div>
               )}
             </div>
           )}
 
-          <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>Arquivos do Google Drive</h3>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => loadFiles(search)}
-                disabled={loadingFiles}
-              >
-                {loadingFiles ? 'Atualizando...' : 'Atualizar'}
-              </button>
-            </div>
-
-            <form className="row" onSubmit={handleSearch} style={{ marginBottom: 14 }}>
-              <input
-                style={{ flex: '1 1 220px' }}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar arquivos por nome..."
-              />
-              <button type="submit" className="secondary" disabled={loadingFiles}>
-                Buscar
-              </button>
-            </form>
-
-            {files.length === 0 ? (
-              <p className="muted" style={{ marginBottom: 0 }}>
-                Nenhum arquivo encontrado{search ? ` para "${search}"` : ''}.
-              </p>
-            ) : (
-              <div className="table-wrap">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>Nome</th>
-                      <th>Tipo</th>
-                      <th>Modificado em</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {files.map((file) => {
-                      const isFolder = file.mimeType === 'application/vnd.google-apps.folder';
-                      return (
-                        <tr key={file.id}>
-                          <td data-label="Nome" className="resource-cell">
-                            {file.webViewLink ? (
-                              <a className="link" href={file.webViewLink} target="_blank" rel="noreferrer">
-                                {file.name}
-                              </a>
-                            ) : (
-                              file.name
-                            )}
-                          </td>
-                          <td data-label="Tipo">
-                            <code>{isFolder ? 'pasta' : file.mimeType}</code>
-                          </td>
-                          <td data-label="Modificado em">
-                            {file.modifiedTime ? new Date(file.modifiedTime).toLocaleString('pt-BR') : '—'}
-                          </td>
-                          <td className="td-actions">
-                            <div className="row btn-row-mobile" style={{ justifyContent: 'flex-end' }}>
-                              {!isFolder && (
-                                <button
-                                  type="button"
-                                  className="secondary"
-                                  disabled={busyId === file.id}
-                                  onClick={() => handleRead(file)}
-                                >
-                                  Ler / Editar
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="danger"
-                                disabled={busyId === file.id}
-                                onClick={() => requestTrashConfirmation(file)}
-                              >
-                                Lixeira
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="ct-row mt2">
+            <h4 className="h-label" style={{ margin: 0 }}>
+              Arquivos do Google Drive
+            </h4>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => loadFiles(search)}
+              disabled={loadingFiles}
+            >
+              <Icon name="refresh" size="xs" />
+              {loadingFiles ? '...' : 'Atualizar'}
+            </button>
           </div>
+
+          <form className="g2 mt" onSubmit={handleSearch}>
+            <input
+              className="inp"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar arquivos por nome..."
+            />
+            <button type="submit" className="btn ghost" disabled={loadingFiles}>
+              Buscar
+            </button>
+          </form>
+
+          {files.length === 0 ? (
+            <div className="card">
+              <div className="empty">
+                <Icon name="folder" />
+                <b>Nenhum arquivo encontrado</b>
+                {search ? `Sem resultados para "${search}".` : 'Seu Google Drive está vazio.'}
+              </div>
+            </div>
+          ) : (
+            files.map((file) => {
+              const isFolder = file.mimeType === 'application/vnd.google-apps.folder';
+              return (
+                <div key={file.id} className="item">
+                  <div className="ico">
+                    <Icon name={isFolder ? 'folder' : 'file'} />
+                  </div>
+                  <div className="main">
+                    <b>
+                      {file.webViewLink ? (
+                        <a href={file.webViewLink} target="_blank" rel="noreferrer">
+                          {file.name}
+                        </a>
+                      ) : (
+                        file.name
+                      )}
+                    </b>
+                    <small>
+                      {isFolder ? 'pasta' : file.mimeType}
+                      {file.modifiedTime
+                        ? ` · ${new Date(file.modifiedTime).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`
+                        : ''}
+                    </small>
+                  </div>
+                  <div className="end">
+                    {!isFolder && (
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        disabled={busyId === file.id}
+                        onClick={() => handleRead(file)}
+                      >
+                        Editar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn danger sm"
+                      disabled={busyId === file.id}
+                      onClick={() => requestTrashConfirmation(file)}
+                      aria-label={`Mover ${file.name} para lixeira`}
+                    >
+                      <Icon name="trash" size="xs" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </>
       )}
 
@@ -416,6 +422,6 @@ export default function Drive() {
         onConfirm={runConfirmedAction}
         onCancel={() => setConfirmState((s) => ({ ...s, open: false, action: null }))}
       />
-    </div>
+    </section>
   );
 }

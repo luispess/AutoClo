@@ -1,10 +1,25 @@
-import { createContext, useContext, useState, useCallback } from 'react';
-import { getConnection, saveConnection, clearConnection } from '../api.js';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { api, getConnection, saveConnection, clearConnection } from '../api.js';
 
 const Ctx = createContext(null);
 
 export function ConnectionProvider({ children }) {
   const [connection, setConnection] = useState(getConnection());
+  const [connStatus, setConnStatus] = useState('testing'); // 'ok' | 'err' | 'testing'
+
+  const verifyHealth = useCallback(async () => {
+    setConnStatus('testing');
+    try {
+      await api.health();
+      setConnStatus('ok');
+    } catch {
+      setConnStatus('err');
+    }
+  }, []);
+
+  useEffect(() => {
+    verifyHealth();
+  }, [verifyHealth]);
 
   const update = useCallback((conn) => {
     saveConnection(conn);
@@ -13,10 +28,16 @@ export function ConnectionProvider({ children }) {
 
   const reset = useCallback(() => {
     clearConnection();
-    setConnection({ hubUrl: '', token: '' });
+    const fresh = getConnection();
+    setConnection(fresh);
+    setConnStatus('err');
   }, []);
 
-  return <Ctx.Provider value={{ connection, update, reset }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ connection, update, reset, connStatus, setConnStatus, verifyHealth }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useConnection() {

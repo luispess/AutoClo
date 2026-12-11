@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
+import Icon from '../components/Icon.jsx';
 
 export default function Projects() {
   const [projects, setProjects] = useState([]);
@@ -12,62 +13,107 @@ export default function Projects() {
 
   async function load() {
     setLoading(true);
-    try { setProjects(await api.projects.list()); } catch (err) { setError(err); } finally { setLoading(false); }
+    try {
+      setProjects(await api.projects.list());
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
   }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    load();
+  }, []);
 
   async function handleCreate(e) {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      await api.projects.create(form);
+      await api.projects.create({
+        name: form.name.trim(),
+        description: form.description.trim(),
+      });
       setForm({ name: '', description: '' });
       await load();
-    } catch (err) { setError(err); } finally { setSaving(false); }
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <div>
-      <h2>Projetos</h2>
-      <p className="muted">Cada projeto agrupa tarefas, e cada tarefa é designada a um único agente — sem que um interfira no trabalho do outro.</p>
-      <ErrorBox error={error} />
-
-      <form className="card" onSubmit={handleCreate}>
-        <h3 style={{ marginTop: 0 }}>Novo projeto</h3>
-        <div className="grid-2">
-          <div className="col">
-            <label>Nome</label>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          </div>
-          <div className="col">
-            <label>Descrição</label>
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </div>
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <button type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Criar projeto'}</button>
-        </div>
-      </form>
-
+    <section className="view on">
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Projetos</h3>
-        {loading ? <p className="muted">Carregando...</p> : projects.length === 0 ? <p className="muted">Nenhum projeto ainda.</p> : (
-          <div className="table-wrap">
-            <table className="responsive-table">
-              <thead><tr><th>Nome</th><th>Descrição</th></tr></thead>
-              <tbody>
-                {projects.map((p) => (
-                  <tr key={p.id}>
-                    <td data-label="Nome"><Link className="link" to={`/projects/${p.id}`}>{p.name}</Link></td>
-                    <td data-label="Descrição">{p.description || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <h3 className="ct">
+          <Icon name="folder" />
+          Novo projeto
+        </h3>
+        <p className="sub">
+          Cada projeto agrupa tarefas — e cada tarefa tem um único agente, sem interferência entre eles.
+        </p>
+        <ErrorBox error={error} />
+        <form className="g2" onSubmit={handleCreate} autoComplete="off">
+          <div className="field">
+            <label htmlFor="pj-n">Nome</label>
+            <input
+              id="pj-n"
+              className="inp"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+              placeholder="ex: Lançamento AutoClo"
+            />
           </div>
-        )}
+          <div className="field">
+            <label htmlFor="pj-d">Descrição</label>
+            <input
+              id="pj-d"
+              className="inp"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="opcional"
+            />
+          </div>
+          <button className="btn pri span2" type="submit" disabled={saving}>
+            {saving ? <span className="spin" /> : 'Criar projeto'}
+          </button>
+        </form>
       </div>
-    </div>
+
+      <h4 className="h-label">Projetos</h4>
+
+      {loading ? (
+        <>
+          <div className="sk" />
+          <div className="sk" />
+        </>
+      ) : projects.length === 0 ? (
+        <div className="card">
+          <div className="empty">
+            <Icon name="folder" />
+            <b>Nenhum projeto ainda</b>
+            Crie o primeiro acima.
+          </div>
+        </div>
+      ) : (
+        projects.map((p) => (
+          <Link key={p.id} to={`/projects/${p.id}`} className="item click">
+            <div className="ico">
+              <Icon name="folder" />
+            </div>
+            <div className="main">
+              <b>{p.name}</b>
+              <small>{p.description || 'sem descrição'}</small>
+            </div>
+            <div className="end">
+              <Icon name="chev" size="sm" />
+            </div>
+          </Link>
+        ))
+      )}
+    </section>
   );
 }

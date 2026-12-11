@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "migrate": "node scripts/migrate.js",
     "cap:sync": "npm run build && npx cap sync android",
+    "build:apk": "npm run cap:sync && JAVA_HOME=/opt/jdk-21 ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk GRADLE_USER_HOME=/tmp/gradle-home gradle -p android assembleDebug --no-daemon --console=plain",
     "preview": "vite preview"
   },
   "dependencies": {

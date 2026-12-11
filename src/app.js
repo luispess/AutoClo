@@ -19,6 +19,7 @@ const githubAuthRoutes = require('./routes/githubAuth');
 const { router: webhooksRoutes } = require('./routes/webhooks');
 const storageRoutes = require('./routes/storage');
 const driveRoutes = require('./routes/drive');
+const androidRoutes = require('./routes/android');
 
 function createApp() {
   const app = express();
@@ -58,6 +59,9 @@ function createApp() {
 
   // Webhooks do GitHub (/api/webhooks/github e /api/webhooks/github/events)
   app.use('/api/webhooks', webhooksRoutes);
+
+  // Download e status do APK Android compilado (/api/android/apk)
+  app.use('/api/android', androidRoutes);
 
   // Rotas do bridge local têm seu próprio token (DEVICE_BRIDGE_TOKEN), por
   // isso ficam fora do requireHubToken abaixo.

@@ -158,4 +158,8 @@ export const api = {
     modify: (fileId, data) => request(`/api/drive/files/${encodeURIComponent(fileId)}`, { method: 'PATCH', body: data, withGoogleToken: true }),
     trash: (fileId) => request(`/api/drive/files/${encodeURIComponent(fileId)}`, { method: 'DELETE', withGoogleToken: true }),
   },
+
+  android: {
+    apkStatus: () => request('/api/android/apk/status', { skipAuth: true }),
+  },
 };

@@ -9,11 +9,28 @@ import {
   googleDriveSignIn,
   initGoogleDriveAuth,
 } from '../auth/googleDriveAuth.js';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
+import Icon from '../components/Icon.jsx';
+import RobotMascot from '../components/RobotMascot.jsx';
 
 const VERCEL_CALLBACK_URL = 'https://autoclo.vercel.app/api/auth/callback/github';
 const VERCEL_WEBHOOK_URL = 'https://autoclo.vercel.app/api/webhooks/github';
+
+const PROVIDERS = [
+  { value: 'grok', label: 'Grok (xAI)', models: ['grok-3', 'grok-3-mini', 'grok-4'] },
+  { value: 'gemini', label: 'Gemini (Google)', models: ['gemini-2.5-pro', 'gemini-2.5-flash'] },
+  { value: 'deepseek', label: 'DeepSeek', models: ['deepseek-chat', 'deepseek-reasoner'] },
+  {
+    value: 'cloudflare_workers',
+    label: 'Cloudflare Workers AI',
+    models: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'],
+  },
+  { value: 'openrouter', label: 'OpenRouter', models: ['openrouter/auto', 'openai/gpt-4o-mini'] },
+];
+
+const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 
 function CopyField({ label, value }) {
   const [copied, setCopied] = useState(false);
@@ -29,12 +46,24 @@ function CopyField({ label, value }) {
   }
 
   return (
-    <div className="col" style={{ marginBottom: 12 }}>
+    <div className="field">
       <label>{label}</label>
-      <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <input value={value} readOnly aria-label={label} onFocus={(e) => e.target.select()} />
-        <button type="button" className="secondary" style={{ flexShrink: 0 }} onClick={handleCopy}>
-          {copied ? 'Copiado' : 'Copiar'}
+      <div className="wrap">
+        <input
+          className="inp"
+          value={value}
+          readOnly
+          aria-label={label}
+          onFocus={(e) => e.target.select()}
+        />
+        <button
+          type="button"
+          className="tail"
+          onClick={handleCopy}
+          aria-label={`Copiar ${label}`}
+          title={copied ? 'Copiado!' : 'Copiar'}
+        >
+          <Icon name={copied ? 'check' : 'copy'} size="sm" />
         </button>
       </div>
     </div>
@@ -42,11 +71,12 @@ function CopyField({ label, value }) {
 }
 
 export default function Connection() {
-  const { connection, update, reset } = useConnection();
+  const { connection, update, reset, connStatus, setConnStatus } = useConnection();
   const [hubUrl, setHubUrl] = useState(
     connection.hubUrl || (typeof window !== 'undefined' ? window.location.origin : '')
   );
   const [token, setToken] = useState(connection.token || '');
+  const [showToken, setShowToken] = useState(false);
   const [status, setStatus] = useState(null); // 'ok' | 'err' | null
   const [error, setError] = useState(null);
   const [testing, setTesting] = useState(false);
@@ -61,6 +91,24 @@ export default function Connection() {
   const [driveUser, setDriveUser] = useState(getGoogleDriveUser());
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveError, setDriveError] = useState(null);
+
+  const [agents, setAgents] = useState([]);
+  const [agentsLoading, setAgentsLoading] = useState(true);
+  const [agentError, setAgentError] = useState(null);
+  const [agentSaving, setAgentSaving] = useState(false);
+  const [agentForm, setAgentForm] = useState({
+    name: '',
+    provider: 'grok',
+    model: PROVIDERS[0].models[0],
+    customModel: '',
+    systemPrompt: '',
+    create: true,
+    modify: true,
+    delete: false,
+    connectors: [...CONNECTORS],
+  });
+  const [confirmAgent, setConfirmAgent] = useState(null);
+  const [deletingAgent, setDeletingAgent] = useState(false);
 
   const popupRef = useRef(null);
   const pollTimerRef = useRef(null);
@@ -102,10 +150,23 @@ export default function Connection() {
     }
   }, []);
 
+  const loadAgents = useCallback(async () => {
+    setAgentsLoading(true);
+    try {
+      const list = await api.agents.list();
+      setAgents(Array.isArray(list) ? list : []);
+    } catch {
+      setAgents([]);
+    } finally {
+      setAgentsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadGithub();
     loadWebhookEvents();
     loadInfraStatus();
+    loadAgents();
     const unsubDrive = initGoogleDriveAuth(
       (signedUser) => {
         setDriveUser(signedUser);
@@ -116,7 +177,7 @@ export default function Connection() {
       }
     );
     return () => unsubDrive();
-  }, [loadGithub, loadWebhookEvents, loadInfraStatus]);
+  }, [loadGithub, loadWebhookEvents, loadInfraStatus, loadAgents]);
 
   useEffect(() => {
     function handleMessage(event) {
@@ -149,14 +210,17 @@ export default function Connection() {
     setTesting(true);
     setError(null);
     setStatus(null);
+    setConnStatus('testing');
     update({ hubUrl, token });
     try {
       await api.health();
-      await api.agents.list(); // valida o token
+      await api.agents.list();
       setStatus('ok');
-      await Promise.all([loadGithub(), loadWebhookEvents(), loadInfraStatus()]);
+      setConnStatus('ok');
+      await Promise.all([loadGithub(), loadWebhookEvents(), loadInfraStatus(), loadAgents()]);
     } catch (err) {
       setStatus('err');
+      setConnStatus('err');
       setError(err);
     } finally {
       setTesting(false);
@@ -225,215 +289,524 @@ export default function Connection() {
     setDriveNeedsAuth(true);
   }
 
+  function toggleConnector(c) {
+    setAgentForm((f) => ({
+      ...f,
+      connectors: f.connectors.includes(c)
+        ? f.connectors.filter((x) => x !== c)
+        : [...f.connectors, c],
+    }));
+  }
+
+  async function handleCreateAgent(e) {
+    e.preventDefault();
+    const resolvedModel =
+      agentForm.model === '__custom' ? agentForm.customModel.trim() : agentForm.model;
+    if (!resolvedModel) {
+      setAgentError(new Error('Informe o nome do modelo.'));
+      return;
+    }
+    setAgentSaving(true);
+    setAgentError(null);
+    try {
+      await api.agents.create({
+        name: agentForm.name.trim(),
+        provider: agentForm.provider,
+        model: resolvedModel,
+        systemPrompt: agentForm.systemPrompt.trim(),
+        permissions: {
+          create: agentForm.create,
+          modify: agentForm.modify,
+          delete: agentForm.delete,
+          connectors: agentForm.connectors,
+        },
+      });
+      setAgentForm((f) => ({ ...f, name: '', systemPrompt: '', customModel: '' }));
+      await loadAgents();
+    } catch (err) {
+      setAgentError(err);
+    } finally {
+      setAgentSaving(false);
+    }
+  }
+
+  async function confirmDeleteAgent() {
+    if (!confirmAgent) return;
+    setDeletingAgent(true);
+    setAgentError(null);
+    try {
+      await api.agents.remove(confirmAgent.id);
+      setConfirmAgent(null);
+      await loadAgents();
+    } catch (err) {
+      setAgentError(err);
+    } finally {
+      setDeletingAgent(false);
+    }
+  }
+
   const runtimeCallbackUrl =
     ghStatus?.urls?.callbackUrl ||
-    (typeof window !== 'undefined' ? `${window.location.origin}/api/auth/callback/github` : VERCEL_CALLBACK_URL);
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}/api/auth/callback/github`
+      : VERCEL_CALLBACK_URL);
   const runtimeWebhookUrl =
     ghStatus?.urls?.webhookUrl ||
-    (typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/github` : VERCEL_WEBHOOK_URL);
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}/api/webhooks/github`
+      : VERCEL_WEBHOOK_URL);
 
   const showPreviewUrls = runtimeCallbackUrl !== VERCEL_CALLBACK_URL;
+  const activeProviderCfg = PROVIDERS.find((p) => p.value === agentForm.provider) || PROVIDERS[0];
 
   return (
-    <div>
-      <h2>Conexão com o backend</h2>
-      <p className="muted">
-        Informe a URL do seu backend (local ou publicado em <code>https://autoclo.vercel.app</code>) e o{' '}
-        <code>HUB_API_TOKEN</code> definido no <code>.env</code> dele. Fica salvo só neste navegador.
-      </p>
-      <form className="card" onSubmit={handleTest}>
-        <div className="col" style={{ marginBottom: 14 }}>
-          <label>URL do backend</label>
-          <input
-            placeholder="https://autoclo.vercel.app"
-            value={hubUrl}
-            onChange={(e) => setHubUrl(e.target.value)}
-            required
-          />
+    <section className="view on">
+      {/* Hero com robô e card de destaque */}
+      <div className="hero">
+        <RobotMascot />
+        <div className="hero-card">
+          <h2>
+            Seu Hub de
+            <br />
+            Automação IA
+          </h2>
+          <p>Controle total de agentes e conectores</p>
+          <span className="tag" id="hero-tag">
+            {connStatus === 'err'
+              ? 'SEM CONEXÃO'
+              : connStatus === 'testing'
+                ? 'CONECTANDO...'
+                : 'SISTEMA PRONTO · ATIVO'}
+          </span>
         </div>
-        <div className="col" style={{ marginBottom: 14 }}>
-          <label>HUB_API_TOKEN</label>
-          <input
-            type="password"
-            placeholder="token configurado no backend (opcional se não definido)"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-          />
-        </div>
-        <div className="row btn-row-mobile">
-          <button type="submit" disabled={testing}>
-            {testing ? 'Testando...' : 'Salvar e testar conexão'}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              reset();
-              setHubUrl('');
-              setToken('');
-              setStatus(null);
-            }}
-          >
-            Limpar
-          </button>
-        </div>
-        {status === 'ok' && <p style={{ color: 'var(--ok)', marginTop: 10 }}>Conectado com sucesso.</p>}
-        {status === 'err' && (
-          <div style={{ marginTop: 10 }}>
-            <ErrorBox error={error} />
+      </div>
+
+      {/* Conexão com o backend */}
+      <section className="card" id="c-conn">
+        <h3 className="ct">
+          <Icon name="link" />
+          Conexão com o backend
+        </h3>
+        <p className="sub">
+          Informe a URL do seu backend e o <code>HUB_API_TOKEN</code> definido no .env. Fica salvo só neste navegador.
+        </p>
+        <form className="g2" onSubmit={handleTest} autoComplete="off" noValidate>
+          <div className="field">
+            <label htmlFor="in-base">URL do backend</label>
+            <div className="wrap">
+              <input
+                id="in-base"
+                className="inp"
+                inputMode="url"
+                spellCheck={false}
+                autoCapitalize="off"
+                placeholder="https://autoclo.vercel.app"
+                value={hubUrl}
+                onChange={(e) => setHubUrl(e.target.value)}
+                required
+              />
+              <span className="tail">
+                <Icon name="globe" size="sm" />
+              </span>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="in-token">HUB_API_TOKEN</label>
+            <div className="wrap">
+              <input
+                id="in-token"
+                className="inp"
+                type={showToken ? 'text' : 'password'}
+                spellCheck={false}
+                autoCapitalize="off"
+                placeholder="••••••••••••••••••••••••••••"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+              <button
+                type="button"
+                className="tail"
+                onClick={() => setShowToken((v) => !v)}
+                aria-label="Mostrar ou ocultar token"
+                title="Mostrar/ocultar"
+              >
+                <Icon name={showToken ? 'eye' : 'lock'} size="sm" />
+              </button>
+            </div>
+          </div>
+          <div className="btnrow span2">
+            <button className="btn pri" type="submit" disabled={testing}>
+              {testing ? <span className="spin" /> : 'Salvar e testar conexão'}
+            </button>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => {
+                reset();
+                setHubUrl('');
+                setToken('');
+                setStatus(null);
+                setError(null);
+              }}
+            >
+              Limpar
+            </button>
+          </div>
+        </form>
+        {status === 'ok' && (
+          <div className="status" role="status" aria-live="polite">
+            <span>
+              <Icon name="check" size="sm" />
+              Conectado com sucesso.
+            </span>
           </div>
         )}
-      </form>
+        {status === 'err' && <ErrorBox error={error} />}
+      </section>
 
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Infraestrutura: Neon DB &amp; R2 Storage</h3>
-          <Link className="link" to="/storage">Abrir Storage →</Link>
+      {/* Infraestrutura */}
+      <section className="card" id="c-infra">
+        <div className="ct-row">
+          <h3 className="ct">
+            <Icon name="db" />
+            Infraestrutura: Neon DB &amp; R2 Storage
+          </h3>
+          <Link className="lnk" to="/storage">
+            Abrir Storage <Icon name="arrow" size="sm" />
+          </Link>
         </div>
-        <div className="row" style={{ gap: 10 }}>
+        <div className="badges">
           <span
             className={`badge ${
               infraStatus?.db?.provider === 'neon' && infraStatus?.db?.connected
-                ? 'ok'
+                ? 'g'
                 : infraStatus?.db?.configured
-                  ? 'err'
-                  : 'waiting_input'
+                  ? 'r'
+                  : 'a'
             }`}
           >
-            DB: {infraStatus?.db?.provider === 'neon'
+            DB:{' '}
+            {infraStatus?.db?.provider === 'neon'
               ? infraStatus.db.connected
                 ? 'Neon conectado'
                 : 'Neon com erro'
               : 'Memória (configure DATABASE_URL)'}
           </span>
-          <span className={`badge ${infraStatus?.r2?.configured ? 'ok' : 'waiting_input'}`}>
+          <span className={`badge ${infraStatus?.r2?.configured ? 'c' : 'm'}`}>
             R2: {infraStatus?.r2?.configured ? `Bucket ${infraStatus.r2.bucket}` : 'Não configurado'}
           </span>
         </div>
-      </div>
+      </section>
 
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Google Drive (OAuth)</h3>
-          <div className="row" style={{ gap: 10 }}>
-            <span className={`badge ${!driveNeedsAuth ? 'ok' : 'waiting_input'}`}>
-              {!driveNeedsAuth ? 'Conectado na sessão' : 'Não conectado'}
+      {/* Google Drive (OAuth) */}
+      <section className="card" id="c-google">
+        <div className="ct-row">
+          <h3 className="ct">
+            <Icon name="google" />
+            Google Drive (OAuth)
+          </h3>
+          <div className="ct-row" style={{ gap: 10 }}>
+            <span className={!driveNeedsAuth ? 'ok-t' : 'warn-t'}>
+              {!driveNeedsAuth
+                ? `Conectado${driveUser?.email ? ` · ${driveUser.email}` : ''}`
+                : 'Não conectado'}
             </span>
-            <Link className="link" to="/drive">Abrir Drive →</Link>
+            <Link className="lnk" to="/drive">
+              Abrir Drive <Icon name="arrow" size="sm" />
+            </Link>
           </div>
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <p className="sub">
           Faça login com sua conta Google para navegar e gerenciar arquivos do Google Drive ou permitir que agentes com o conector <code>google_drive</code> operem em seu nome.
         </p>
         {driveError && <ErrorBox error={driveError} />}
         {driveNeedsAuth ? (
           <GoogleSignInButton onClick={handleConnectDrive} loading={driveBusy} />
         ) : (
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span className="muted">
-              Conectado como <strong>{driveUser?.email || driveUser?.displayName || 'Usuário Google'}</strong>
-            </span>
-            <button type="button" className="danger" onClick={handleDisconnectDrive}>
-              Desconectar Google
-            </button>
-          </div>
+          <button type="button" className="btn google" onClick={handleDisconnectDrive}>
+            Desconectar Google ({driveUser?.email || driveUser?.displayName || 'Sessão ativa'})
+          </button>
         )}
-      </div>
+      </section>
 
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>GitHub App &amp; Webhook</h3>
-          <span className={`badge ${ghStatus?.connected ? 'ok' : 'pending'}`}>
-            {ghStatus?.connected ? 'GitHub conectado' : 'Aguardando conexão'}
+      {/* GitHub App & Webhook */}
+      <section className="card" id="c-github">
+        <div className="gh-head">
+          <h3 className="ct">
+            <Icon name="gh" />
+            GitHub App &amp; Webhook
+          </h3>
+          <span className={`badge ${ghStatus?.connected ? 'g' : 'a'}`}>
+            {ghStatus?.connected ? 'GitHub conectado' : 'GitHub não conectado'}
           </span>
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Use as URLs abaixo ao criar seu GitHub App em{' '}
-          <a className="link" href="https://github.com/settings/apps" target="_blank" rel="noreferrer">
-            github.com/settings/apps
-          </a>{' '}
-          e configure <code>GITHUB_CLIENT_ID</code>, <code>GITHUB_CLIENT_SECRET</code> e{' '}
-          <code>GITHUB_WEBHOOK_SECRET</code> nas variáveis de ambiente do servidor.
-        </p>
 
-        <CopyField label="Callback URL (Redirecionamento — Produção Vercel)" value={VERCEL_CALLBACK_URL} />
-        <CopyField label="Webhook URL (Produção Vercel)" value={VERCEL_WEBHOOK_URL} />
-
-        {showPreviewUrls && (
-          <>
-            <CopyField label="Callback URL (Preview atual)" value={runtimeCallbackUrl} />
-            <CopyField label="Webhook URL (Preview atual)" value={runtimeWebhookUrl} />
-          </>
-        )}
-
-        {ghError && <ErrorBox error={ghError} />}
-
-        {ghStatus?.connected && ghStatus.user ? (
-          <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
-            <div className="row" style={{ gap: 10 }}>
-              {ghStatus.user.avatar_url && (
+        <div style={{ margin: '14px 0 4px', display: 'flex', justifyContent: 'flex-end' }}>
+          {ghStatus?.connected && ghStatus.user ? (
+            <div className="gh-user">
+              {ghStatus.user.avatar_url ? (
                 <img
                   src={ghStatus.user.avatar_url}
                   alt={ghStatus.user.login}
                   referrerPolicy="no-referrer"
-                  style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--border)' }}
                 />
+              ) : (
+                <span className="avatar">{(ghStatus.user.login || '?')[0].toUpperCase()}</span>
               )}
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>@{ghStatus.user.login}</div>
-                <div className="muted">{ghStatus.user.name}</div>
-              </div>
+              <span>@{ghStatus.user.login}</span>
+              <button
+                type="button"
+                className="btn danger sm"
+                onClick={handleDisconnectGithub}
+                disabled={ghBusy}
+              >
+                {ghBusy ? <span className="spin" /> : 'Desconectar GitHub'}
+              </button>
             </div>
-            <button type="button" className="danger" onClick={handleDisconnectGithub} disabled={ghBusy}>
-              {ghBusy ? 'Saindo...' : 'Desconectar GitHub'}
+          ) : (
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={handleConnectGithub}
+              disabled={ghBusy}
+            >
+              <Icon name="gh" size="sm" />
+              {ghBusy ? 'Conectando...' : 'Conectar GitHub'}
             </button>
-          </div>
-        ) : (
-          <div className="row btn-row-mobile" style={{ marginTop: 12 }}>
-            <button type="button" onClick={handleConnectGithub} disabled={ghBusy}>
-              {ghBusy ? 'Conectando...' : 'Conectar com GitHub'}
-            </button>
+          )}
+        </div>
+
+        <div className="g2 mt">
+          <CopyField label="Callback URL (Produção Vercel)" value={VERCEL_CALLBACK_URL} />
+          <CopyField label="Webhook URL (Produção Vercel)" value={VERCEL_WEBHOOK_URL} />
+        </div>
+
+        {showPreviewUrls && (
+          <div className="g2 mt">
+            <CopyField label="Callback URL (Preview atual)" value={runtimeCallbackUrl} />
+            <CopyField label="Webhook URL (Preview atual)" value={runtimeWebhookUrl} />
           </div>
         )}
-      </div>
 
-      <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Eventos de Webhook recebidos</h3>
-          <button type="button" className="secondary" onClick={loadWebhookEvents} disabled={eventsLoading}>
-            {eventsLoading ? 'Atualizando...' : 'Atualizar'}
+        {ghError && <ErrorBox error={ghError} />}
+
+        <div className="hook">
+          <div>
+            <b>Eventos de Webhook recebidos</b>
+            <small>
+              {webhookEvents.length
+                ? `${webhookEvents.length} evento(s) recentes`
+                : 'Nenhum evento de webhook recebido ainda.'}
+            </small>
+          </div>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={loadWebhookEvents}
+            disabled={eventsLoading}
+          >
+            <Icon name="refresh" size="xs" />
+            {eventsLoading ? '...' : 'Atualizar'}
           </button>
         </div>
-        {webhookEvents.length === 0 ? (
-          <p className="muted" style={{ marginBottom: 0 }}>
-            Nenhum evento de webhook recebido ainda. Quando o GitHub enviar um evento <code>ping</code>,{' '}
-            <code>push</code> ou <code>pull_request</code> para <code>/api/webhooks/github</code>, ele aparecerá aqui.
-          </p>
-        ) : (
-          <div className="table-wrap">
-            <table className="responsive-table">
-              <thead>
-                <tr>
-                  <th>Evento</th>
-                  <th>Repositório</th>
-                  <th>Resumo</th>
-                  <th>Recebido em</th>
-                </tr>
-              </thead>
-              <tbody>
-                {webhookEvents.map((ev) => (
-                  <tr key={ev.id}>
-                    <td data-label="Evento">{ev.event}</td>
-                    <td data-label="Repositório">{ev.repository || '—'}</td>
-                    <td data-label="Resumo">{ev.summary}</td>
-                    <td data-label="Recebido em">{new Date(ev.created_at).toLocaleString('pt-BR')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+        {webhookEvents.length > 0 && (
+          <div className="events">
+            {webhookEvents.slice(0, 6).map((ev) => (
+              <div key={ev.id} className="ev">
+                <Icon name="gh" size="xs" />
+                <code>{ev.event}</code>
+                <span>{ev.repository || ev.summary || '—'}</span>
+                <span>{new Date(ev.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-    </div>
+      </section>
+
+      {/* Novo agente (rápido) */}
+      <section className="card" id="c-agent">
+        <h3 className="ct">
+          <Icon name="bot" />
+          Novo agente
+        </h3>
+        {agentError && <ErrorBox error={agentError} />}
+        <form className="stack mt" onSubmit={handleCreateAgent} autoComplete="off">
+          <div className="g3">
+            <div className="field">
+              <label htmlFor="in-name">Nome</label>
+              <input
+                id="in-name"
+                className="inp"
+                required
+                placeholder="ex: grok-organizador"
+                maxLength={60}
+                value={agentForm.name}
+                onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="in-prov">Provedor</label>
+              <select
+                id="in-prov"
+                className="inp"
+                value={agentForm.provider}
+                onChange={(e) => {
+                  const nextProv = PROVIDERS.find((p) => p.value === e.target.value) || PROVIDERS[0];
+                  setAgentForm({
+                    ...agentForm,
+                    provider: e.target.value,
+                    model: nextProv.models[0] || '__custom',
+                    customModel: '',
+                  });
+                }}
+              >
+                {PROVIDERS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="in-model">Modelo</label>
+              <select
+                id="in-model"
+                className="inp"
+                value={agentForm.model}
+                onChange={(e) => setAgentForm({ ...agentForm, model: e.target.value })}
+              >
+                {activeProviderCfg.models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+                <option value="__custom">Outro…</option>
+              </select>
+            </div>
+          </div>
+
+          {agentForm.model === '__custom' && (
+            <input
+              className="inp"
+              placeholder="Nome do modelo (ex: grok-3-fast)"
+              value={agentForm.customModel}
+              onChange={(e) => setAgentForm({ ...agentForm, customModel: e.target.value })}
+              required
+            />
+          )}
+
+          <div className="chks">
+            <span className="lbl">Conectores liberados</span>
+            {CONNECTORS.map((c) => (
+              <label key={c} className="chk">
+                <input
+                  type="checkbox"
+                  checked={agentForm.connectors.includes(c)}
+                  onChange={() => toggleConnector(c)}
+                />
+                <i />
+                {c}
+              </label>
+            ))}
+          </div>
+
+          <textarea
+            className="inp"
+            rows={3}
+            placeholder="System prompt (como o agente deve se comportar)"
+            value={agentForm.systemPrompt}
+            onChange={(e) => setAgentForm({ ...agentForm, systemPrompt: e.target.value })}
+          />
+
+          <div className="chks">
+            <span className="lbl">Permissões</span>
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={agentForm.create}
+                onChange={(e) => setAgentForm({ ...agentForm, create: e.target.checked })}
+              />
+              <i />
+              criar arquivos
+            </label>
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={agentForm.modify}
+                onChange={(e) => setAgentForm({ ...agentForm, modify: e.target.checked })}
+              />
+              <i />
+              modificar arquivos
+            </label>
+            <label className="chk">
+              <input
+                type="checkbox"
+                checked={agentForm.delete}
+                onChange={(e) => setAgentForm({ ...agentForm, delete: e.target.checked })}
+              />
+              <i />
+              excluir arquivos
+            </label>
+          </div>
+
+          <button className="btn pri block" type="submit" disabled={agentSaving}>
+            {agentSaving ? <span className="spin" /> : 'Criar agente'}
+          </button>
+        </form>
+
+        <h4 className="h-label">Agentes cadastrados</h4>
+        {agentsLoading ? (
+          <div className="sk" />
+        ) : agents.length === 0 ? (
+          <div className="empty">
+            <Icon name="bot" />
+            <b>Nenhum agente ainda</b>
+            Preencha o formulário acima para criar o primeiro.
+          </div>
+        ) : (
+          agents.map((a) => (
+            <div key={a.id} className="arow">
+              <div className="cell">
+                <span className="k">Nome</span>
+                <Link to={`/agents/${a.id}`} className="lnk" style={{ fontSize: 14 }}>
+                  <b>{a.name}</b>
+                </Link>
+              </div>
+              <div className="cell">
+                <span className="k">Provedor</span>
+                {a.provider}
+              </div>
+              <div className="cell">
+                <span className="k">Modelo</span>
+                {a.model}
+              </div>
+              <div className="cell">
+                <span className="k">Ativo</span>
+                {a.is_active ? 'sim' : 'não'}
+              </div>
+              <button
+                type="button"
+                className="btn danger sm"
+                onClick={() => setConfirmAgent(a)}
+              >
+                Excluir
+              </button>
+            </div>
+          ))
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmAgent)}
+        title="Excluir agente?"
+        message={`"${confirmAgent?.name || ''}" será removido. Tarefas designadas a ele ficarão sem agente.`}
+        confirmLabel="Excluir"
+        danger
+        busy={deletingAgent}
+        onConfirm={confirmDeleteAgent}
+        onCancel={() => setConfirmAgent(null)}
+      />
+    </section>
   );
 }
