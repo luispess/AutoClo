@@ -25,7 +25,9 @@ router.get('/:id', async (req, res, next) => {
 // (seu painel, um cron, ou um loop simples) até status sair de 'running'.
 router.post('/:id/step', async (req, res, next) => {
   try {
-    const run = await engine.advanceRun(req.params.id);
+    const rawToken = req.headers['x-google-access-token'];
+    const googleAccessToken = typeof rawToken === 'string' && rawToken.trim() ? rawToken.trim() : undefined;
+    const run = await engine.advanceRun(req.params.id, { googleAccessToken });
     res.json(run);
   } catch (err) { next(err); }
 });

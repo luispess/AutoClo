@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnection } from '../components/ConnectionContext.jsx';
 import { api } from '../api.js';
+import {
+  getGoogleDriveAccessToken,
+  getGoogleDriveUser,
+  googleDriveLogout,
+  googleDriveSignIn,
+  initGoogleDriveAuth,
+} from '../auth/googleDriveAuth.js';
 import ErrorBox from '../components/ErrorBox.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 
 const VERCEL_CALLBACK_URL = 'https://autoclo.vercel.app/api/auth/callback/github';
 const VERCEL_WEBHOOK_URL = 'https://autoclo.vercel.app/api/webhooks/github';
@@ -49,6 +57,10 @@ export default function Connection() {
   const [webhookEvents, setWebhookEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [infraStatus, setInfraStatus] = useState(null);
+  const [driveNeedsAuth, setDriveNeedsAuth] = useState(!getGoogleDriveAccessToken());
+  const [driveUser, setDriveUser] = useState(getGoogleDriveUser());
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveError, setDriveError] = useState(null);
 
   const popupRef = useRef(null);
   const pollTimerRef = useRef(null);
@@ -94,6 +106,16 @@ export default function Connection() {
     loadGithub();
     loadWebhookEvents();
     loadInfraStatus();
+    const unsubDrive = initGoogleDriveAuth(
+      (signedUser) => {
+        setDriveUser(signedUser);
+        setDriveNeedsAuth(false);
+      },
+      () => {
+        setDriveNeedsAuth(true);
+      }
+    );
+    return () => unsubDrive();
   }, [loadGithub, loadWebhookEvents, loadInfraStatus]);
 
   useEffect(() => {
@@ -178,6 +200,29 @@ export default function Connection() {
     } finally {
       setGhBusy(false);
     }
+  }
+
+  async function handleConnectDrive() {
+    setDriveError(null);
+    setDriveBusy(true);
+    try {
+      const res = await googleDriveSignIn();
+      if (res) {
+        setDriveUser(res.user);
+        setDriveNeedsAuth(false);
+      }
+    } catch (err) {
+      setDriveError(err);
+    } finally {
+      setDriveBusy(false);
+    }
+  }
+
+  async function handleDisconnectDrive() {
+    setDriveError(null);
+    await googleDriveLogout();
+    setDriveUser(null);
+    setDriveNeedsAuth(true);
   }
 
   const runtimeCallbackUrl =
@@ -265,6 +310,34 @@ export default function Connection() {
             R2: {infraStatus?.r2?.configured ? `Bucket ${infraStatus.r2.bucket}` : 'Não configurado'}
           </span>
         </div>
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+          <h3 style={{ margin: 0 }}>Google Drive (OAuth)</h3>
+          <div className="row" style={{ gap: 10 }}>
+            <span className={`badge ${!driveNeedsAuth ? 'ok' : 'waiting_input'}`}>
+              {!driveNeedsAuth ? 'Conectado na sessão' : 'Não conectado'}
+            </span>
+            <Link className="link" to="/drive">Abrir Drive →</Link>
+          </div>
+        </div>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Faça login com sua conta Google para navegar e gerenciar arquivos do Google Drive ou permitir que agentes com o conector <code>google_drive</code> operem em seu nome.
+        </p>
+        {driveError && <ErrorBox error={driveError} />}
+        {driveNeedsAuth ? (
+          <GoogleSignInButton onClick={handleConnectDrive} loading={driveBusy} />
+        ) : (
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="muted">
+              Conectado como <strong>{driveUser?.email || driveUser?.displayName || 'Usuário Google'}</strong>
+            </span>
+            <button type="button" className="danger" onClick={handleDisconnectDrive}>
+              Desconectar Google
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card">

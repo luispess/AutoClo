@@ -2,6 +2,8 @@
 // no localStorage do navegador (configurados na tela de Conexão) — nada
 // disso passa por nenhum servidor além do próprio backend que você hospedou.
 
+import { getGoogleDriveAccessToken } from './auth/googleDriveAuth.js';
+
 const STORAGE_KEY = 'agent-hub:connection';
 
 export function getConnection() {
@@ -29,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
+async function request(path, { method = 'GET', body, skipAuth = false, withGoogleToken = false } = {}) {
   const { hubUrl, token } = getConnection();
   const baseUrl = (hubUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
   if (!baseUrl) throw new ApiError('Configure a URL do backend na tela de Conexão.', 0);
@@ -37,6 +39,12 @@ async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
   const headers = { 'content-type': 'application/json' };
   if (!skipAuth && token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (withGoogleToken) {
+    const googleToken = getGoogleDriveAccessToken();
+    if (googleToken) {
+      headers['X-Google-Access-Token'] = googleToken;
+    }
   }
 
   let res;
@@ -105,7 +113,7 @@ export const api = {
   runs: {
     create: (taskId) => request('/api/runs', { method: 'POST', body: { taskId } }),
     get: (id) => request(`/api/runs/${id}`),
-    step: (id) => request(`/api/runs/${id}/step`, { method: 'POST' }),
+    step: (id) => request(`/api/runs/${id}/step`, { method: 'POST', withGoogleToken: true }),
   },
 
   deviceJobs: {
@@ -119,5 +127,14 @@ export const api = {
     signedUrl: (key) => request(`/api/storage/object?key=${encodeURIComponent(key)}&signed=1`),
     put: (data) => request('/api/storage/objects', { method: 'POST', body: data }),
     remove: (key) => request(`/api/storage/object?key=${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  },
+
+  drive: {
+    about: () => request('/api/drive/about', { withGoogleToken: true }),
+    list: (search = '') => request(`/api/drive/files?search=${encodeURIComponent(search)}`, { withGoogleToken: true }),
+    read: (fileId) => request(`/api/drive/files/${encodeURIComponent(fileId)}`, { withGoogleToken: true }),
+    create: (data) => request('/api/drive/files', { method: 'POST', body: data, withGoogleToken: true }),
+    modify: (fileId, data) => request(`/api/drive/files/${encodeURIComponent(fileId)}`, { method: 'PATCH', body: data, withGoogleToken: true }),
+    trash: (fileId) => request(`/api/drive/files/${encodeURIComponent(fileId)}`, { method: 'DELETE', withGoogleToken: true }),
   },
 };

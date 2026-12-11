@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { api } from '../api.js';
+import { getGoogleDriveAccessToken, googleDriveSignIn, initGoogleDriveAuth } from '../auth/googleDriveAuth.js';
 import ErrorBox from '../components/ErrorBox.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
 function MessageBlock({ message }) {
@@ -39,6 +41,8 @@ export default function TaskDetail() {
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [hasDriveToken, setHasDriveToken] = useState(Boolean(getGoogleDriveAccessToken()));
+  const [driveLoggingIn, setDriveLoggingIn] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -48,6 +52,13 @@ export default function TaskDetail() {
     } catch (err) { setError(err); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const unsub = initGoogleDriveAuth(
+      () => setHasDriveToken(true),
+      () => setHasDriveToken(false)
+    );
+    return () => unsub();
+  }, []);
 
   async function handleAssign(agentId) {
     try { await api.tasks.assign(id, agentId); await load(); } catch (err) { setError(err); }
@@ -92,10 +103,40 @@ export default function TaskDetail() {
 
   if (!task) return <div><ErrorBox error={error} /><p className="muted">Carregando...</p></div>;
 
+  const assignedAgent = agents.find((a) => a.id === task.agent_id);
+  const needsGoogleDriveAuth =
+    Boolean(assignedAgent?.permissions?.connectors?.includes('google_drive')) && !hasDriveToken;
+
+  async function handleDriveConnect() {
+    setDriveLoggingIn(true);
+    setError(null);
+    try {
+      await googleDriveSignIn();
+      setHasDriveToken(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setDriveLoggingIn(false);
+    }
+  }
+
   return (
     <div>
       <h2>{task.title}</h2>
       <ErrorBox error={error} />
+
+      {needsGoogleDriveAuth && (
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <strong>Autorização do Google Drive necessária</strong>
+            <Link className="link" to="/drive">Abrir Drive →</Link>
+          </div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            O agente designado usa o conector <code>google_drive</code>. Conecte sua conta Google nesta sessão antes de avançar a execução.
+          </p>
+          <GoogleSignInButton onClick={handleDriveConnect} loading={driveLoggingIn} />
+        </div>
+      )}
 
       <div className="card">
         <div className="task-header-grid">

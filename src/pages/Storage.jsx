@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 
@@ -164,6 +165,11 @@ export default function Storage() {
 
   return (
     <div>
+      <div className="subnav-tabs" aria-label="Alternar armazenamento">
+        <Link to="/storage" className="subnav-tab active">Neon &amp; R2 Storage</Link>
+        <Link to="/drive" className="subnav-tab">Google Drive</Link>
+      </div>
+
       <h2>Banco Neon &amp; R2 Storage</h2>
       <p className="muted">
         Gerencie a persistência no PostgreSQL Neon e os arquivos armazenados no Cloudflare R2 Object Storage.

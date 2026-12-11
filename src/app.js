@@ -18,6 +18,7 @@ const connectorsRoutes = require('./routes/connectors');
 const githubAuthRoutes = require('./routes/githubAuth');
 const { router: webhooksRoutes } = require('./routes/webhooks');
 const storageRoutes = require('./routes/storage');
+const driveRoutes = require('./routes/drive');
 
 function createApp() {
   const app = express();
@@ -69,6 +70,7 @@ function createApp() {
   app.use('/api/tasks', requireHubToken, tasksRoutes);
   app.use('/api/runs', requireHubToken, runsRoutes);
   app.use('/api/storage', requireHubToken, storageRoutes);
+  app.use('/api/drive', requireHubToken, driveRoutes);
   app.get('/api/device-jobs', requireHubToken, async (req, res, next) => {
     try {
       const { rows } = await query('SELECT * FROM device_jobs ORDER BY created_at DESC LIMIT 50');

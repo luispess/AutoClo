@@ -62,6 +62,11 @@ const links = [
   { to: '/storage', label: 'Storage', icon: 'storage' },
 ];
 
+const sidebarLinks = [
+  ...links,
+  { to: '/drive', label: 'Google Drive', icon: 'drive' },
+];
+
 export default function Layout() {
   const { connection } = useConnection();
   const connected = Boolean(connection.hubUrl);
@@ -79,7 +84,7 @@ export default function Layout() {
 
       <nav className="sidebar" aria-label="Navegação principal">
         <h1>Agent Hub</h1>
-        {links.map((l) => (
+        {sidebarLinks.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : '')}>
             {l.label}
           </NavLink>

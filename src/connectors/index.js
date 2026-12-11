@@ -16,7 +16,7 @@ const github = require('./github');
 const localBridge = require('./localBridge');
 const r2 = require('./r2');
 
-async function performAction({ agent, task, run, connector, action, resourceKey, args }) {
+async function performAction({ agent, task, run, connector, action, resourceKey, args, runtimeContext }) {
   assertActionAllowed({ agent, task, connector, action, resourceKey });
 
   const needsLock = action === 'create' || action === 'modify' || action === 'delete';
@@ -27,7 +27,7 @@ async function performAction({ agent, task, run, connector, action, resourceKey,
   let success = false;
   let result;
   try {
-    result = await dispatch({ connector, action, resourceKey, args, agent, task, run });
+    result = await dispatch({ connector, action, resourceKey, args, agent, task, run, runtimeContext });
     success = true;
     return result;
   } finally {
@@ -47,10 +47,10 @@ async function performAction({ agent, task, run, connector, action, resourceKey,
   }
 }
 
-async function dispatch({ connector, action, resourceKey, args, agent, task, run }) {
+async function dispatch({ connector, action, resourceKey, args, agent, task, run, runtimeContext }) {
   switch (connector) {
     case 'google_drive':
-      return dispatchGoogleDrive(action, resourceKey, args);
+      return dispatchGoogleDrive(action, resourceKey, args, runtimeContext);
     case 'github':
       return dispatchGithub(action, resourceKey, args);
     case 'device_bridge':
@@ -83,9 +83,9 @@ async function dispatchR2(action, resourceKey, args = {}) {
   }
 }
 
-async function dispatchGoogleDrive(action, resourceKey, args) {
-  const accessToken = args.accessToken;
-  if (!accessToken) throw new Error('Google Drive: accessToken ausente (faça a autorização OAuth2 primeiro).');
+async function dispatchGoogleDrive(action, resourceKey, args = {}, runtimeContext = {}) {
+  const accessToken = args.accessToken || runtimeContext.googleAccessToken;
+  if (!accessToken) throw new Error('Google Drive: accessToken ausente (faça login com o Google na aba Drive ou Conexão).');
   switch (action) {
     case 'list':
       return googleDrive.listFiles({ accessToken, query: args.query });

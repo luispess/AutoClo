@@ -13,16 +13,36 @@ function authHeaders(accessToken) {
 
 async function listFiles({ accessToken, query: q, pageSize = 25 }) {
   const url = new URL(`${BASE}/files`);
-  if (q) url.searchParams.set('q', q);
+  url.searchParams.set('q', q || 'trashed = false');
   url.searchParams.set('pageSize', String(pageSize));
-  url.searchParams.set('fields', 'files(id,name,mimeType,parents,modifiedTime,trashed)');
+  url.searchParams.set('orderBy', 'modifiedTime desc');
+  url.searchParams.set('fields', 'files(id,name,mimeType,size,parents,modifiedTime,trashed,webViewLink)');
   const res = await fetch(url, { headers: authHeaders(accessToken) });
   if (!res.ok) throw new Error(`Google Drive list falhou: ${res.status} ${await res.text()}`);
   return res.json();
 }
 
 async function readFile({ accessToken, fileId }) {
-  const res = await fetch(`${BASE}/files/${fileId}?alt=media`, { headers: authHeaders(accessToken) });
+  const safeId = encodeURIComponent(String(fileId));
+  const metaRes = await fetch(`${BASE}/files/${safeId}?fields=id,name,mimeType,size,modifiedTime,webViewLink`, {
+    headers: authHeaders(accessToken),
+  });
+  if (!metaRes.ok) throw new Error(`Google Drive metadata falhou: ${metaRes.status} ${await metaRes.text()}`);
+  const meta = await metaRes.json();
+
+  if (meta.mimeType && meta.mimeType.startsWith('application/vnd.google-apps.')) {
+    const exportMime = meta.mimeType === 'application/vnd.google-apps.spreadsheet' ? 'text/csv' : 'text/plain';
+    const exportRes = await fetch(
+      `${BASE}/files/${safeId}/export?mimeType=${encodeURIComponent(exportMime)}`,
+      { headers: authHeaders(accessToken) }
+    );
+    if (!exportRes.ok) {
+      throw new Error(`Google Drive export falhou: ${exportRes.status} ${await exportRes.text()}`);
+    }
+    return exportRes.text();
+  }
+
+  const res = await fetch(`${BASE}/files/${safeId}?alt=media`, { headers: authHeaders(accessToken) });
   if (!res.ok) throw new Error(`Google Drive read falhou: ${res.status} ${await res.text()}`);
   return res.text();
 }
@@ -34,7 +54,7 @@ async function createFile({ accessToken, name, mimeType = 'text/plain', content 
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
     `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n${content}\r\n--${boundary}--`;
 
-  const res = await fetch(`${UPLOAD_BASE}/files?uploadType=multipart&fields=id,name`, {
+  const res = await fetch(`${UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime,webViewLink`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -47,7 +67,7 @@ async function createFile({ accessToken, name, mimeType = 'text/plain', content 
 }
 
 async function createFolder({ accessToken, name, parents = [] }) {
-  const res = await fetch(`${BASE}/files?fields=id,name`, {
+  const res = await fetch(`${BASE}/files?fields=id,name,mimeType,modifiedTime,webViewLink`, {
     method: 'POST',
     headers: authHeaders(accessToken),
     body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents }),
@@ -57,7 +77,8 @@ async function createFolder({ accessToken, name, parents = [] }) {
 }
 
 async function modifyFile({ accessToken, fileId, content, mimeType = 'text/plain' }) {
-  const res = await fetch(`${UPLOAD_BASE}/files/${fileId}?uploadType=media`, {
+  const safeId = encodeURIComponent(String(fileId));
+  const res = await fetch(`${UPLOAD_BASE}/files/${safeId}?uploadType=media`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': mimeType },
     body: content,
@@ -68,7 +89,8 @@ async function modifyFile({ accessToken, fileId, content, mimeType = 'text/plain
 
 // Por padrão vai para a lixeira (reversível por 30 dias), nunca delete permanente direto.
 async function trashFile({ accessToken, fileId }) {
-  const res = await fetch(`${BASE}/files/${fileId}`, {
+  const safeId = encodeURIComponent(String(fileId));
+  const res = await fetch(`${BASE}/files/${safeId}`, {
     method: 'PATCH',
     headers: authHeaders(accessToken),
     body: JSON.stringify({ trashed: true }),

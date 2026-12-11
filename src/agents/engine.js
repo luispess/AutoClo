@@ -48,7 +48,7 @@ async function getRun(id) {
 }
 
 // Avança a execução em até N passos (chamadas ao modelo), ou até ela terminar.
-async function advanceRun(runId) {
+async function advanceRun(runId, runtimeContext = {}) {
   const run = await getRun(runId);
   if (!run) throw httpError(404, 'Execução (run) não encontrada.');
   if (run.status !== 'running') return run; // já terminou, falhou ou está esperando input
@@ -99,7 +99,16 @@ async function advanceRun(runId) {
       for (const call of fileCalls) {
         const { connector, action, resource_key: resourceKey, args } = call.input;
         try {
-          const result = await performAction({ agent, task, run, connector, action, resourceKey, args: args || {} });
+          const result = await performAction({
+            agent,
+            task,
+            run,
+            connector,
+            action,
+            resourceKey,
+            args: args || {},
+            runtimeContext,
+          });
           toolResultBlocks.push({ tool_use_id: call.id, name: call.name, content: result, is_error: false });
         } catch (err) {
           toolResultBlocks.push({ tool_use_id: call.id, name: call.name, content: { error: err.message }, is_error: true });
