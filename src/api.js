@@ -1,0 +1,105 @@
+// Cliente simples da API do Agent Hub Backend. URL e token ficam salvos
+// no localStorage do navegador (configurados na tela de Conexão) — nada
+// disso passa por nenhum servidor além do próprio backend que você hospedou.
+
+const STORAGE_KEY = 'agent-hub:connection';
+
+export function getConnection() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { hubUrl: '', token: '' };
+  } catch {
+    return { hubUrl: '', token: '' };
+  }
+}
+
+export function saveConnection(conn) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(conn));
+}
+
+export function clearConnection() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
+  const { hubUrl, token } = getConnection();
+  if (!hubUrl) throw new ApiError('Configure a URL do backend na tela de Conexão.', 0);
+
+  const headers = { 'content-type': 'application/json' };
+  if (!skipAuth) {
+    if (!token) throw new ApiError('Configure o token do backend na tela de Conexão.', 0);
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let res;
+  try {
+    res = await fetch(`${hubUrl.replace(/\/$/, '')}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    throw new ApiError(`Não foi possível conectar em ${hubUrl}. Verifique a URL e o CORS. (${err.message})`, 0);
+  }
+
+  if (res.status === 204) return null;
+
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  const data = isJson ? await res.json().catch(() => null) : await res.text();
+
+  if (!res.ok) {
+    const message = (data && data.error) || `Erro ${res.status} ao chamar ${path}`;
+    throw new ApiError(message, res.status);
+  }
+  return data;
+}
+
+export const api = {
+  health: () => request('/api/health', { skipAuth: true }),
+
+  agents: {
+    list: () => request('/api/agents'),
+    get: (id) => request(`/api/agents/${id}`),
+    create: (data) => request('/api/agents', { method: 'POST', body: data }),
+    update: (id, data) => request(`/api/agents/${id}`, { method: 'PATCH', body: data }),
+    remove: (id) => request(`/api/agents/${id}`, { method: 'DELETE' }),
+    assignSkill: (id, skillId) => request(`/api/agents/${id}/skills/${skillId}`, { method: 'POST' }),
+    unassignSkill: (id, skillId) => request(`/api/agents/${id}/skills/${skillId}`, { method: 'DELETE' }),
+  },
+
+  skills: {
+    list: () => request('/api/skills'),
+    create: (data) => request('/api/skills', { method: 'POST', body: data }),
+    update: (id, data) => request(`/api/skills/${id}`, { method: 'PATCH', body: data }),
+    remove: (id) => request(`/api/skills/${id}`, { method: 'DELETE' }),
+  },
+
+  projects: {
+    list: () => request('/api/projects'),
+    create: (data) => request('/api/projects', { method: 'POST', body: data }),
+    tasks: (projectId) => request(`/api/projects/${projectId}/tasks`),
+  },
+
+  tasks: {
+    get: (id) => request(`/api/tasks/${id}`),
+    create: (data) => request('/api/tasks', { method: 'POST', body: data }),
+    assign: (id, agentId) => request(`/api/tasks/${id}/assign`, { method: 'PATCH', body: { agentId } }),
+  },
+
+  runs: {
+    create: (taskId) => request('/api/runs', { method: 'POST', body: { taskId } }),
+    get: (id) => request(`/api/runs/${id}`),
+    step: (id) => request(`/api/runs/${id}/step`, { method: 'POST' }),
+  },
+
+  deviceJobs: {
+    list: () => request('/api/device-jobs'),
+  },
+};

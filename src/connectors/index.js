@@ -1,0 +1,128 @@
+// =====================================================================
+// Executor central de ações de conector. Todo acesso a arquivo que um
+// agente faz passa por aqui, nesta ordem:
+//   1) permissão (o agente pode isso, nesta tarefa, neste recurso?)
+//   2) lock (mais ninguém está mexendo neste recurso agora?)
+//   3) execução real no conector
+//   4) auditoria (grava o que aconteceu, mesmo se deu erro)
+//   5) libera o lock
+// =====================================================================
+
+const { assertActionAllowed } = require('./permissions');
+const { acquireLock, releaseLock } = require('../tasks/locks');
+const { logAudit } = require('../utils/audit');
+const googleDrive = require('./googleDrive');
+const github = require('./github');
+const localBridge = require('./localBridge');
+
+async function performAction({ agent, task, run, connector, action, resourceKey, args }) {
+  assertActionAllowed({ agent, task, connector, action, resourceKey });
+
+  const needsLock = action === 'create' || action === 'modify' || action === 'delete';
+  if (needsLock) {
+    await acquireLock({ resourceKey: `${connector}:${resourceKey}`, taskId: task.id, agentId: agent.id });
+  }
+
+  let success = false;
+  let result;
+  try {
+    result = await dispatch({ connector, action, resourceKey, args, agent, task, run });
+    success = true;
+    return result;
+  } finally {
+    await logAudit({
+      runId: run && run.id,
+      taskId: task.id,
+      agentId: agent.id,
+      connector,
+      action,
+      resourceKey,
+      success,
+      detail: success ? undefined : { note: 'ver logs do servidor para o erro completo' },
+    });
+    if (needsLock) {
+      await releaseLock({ resourceKey: `${connector}:${resourceKey}`, taskId: task.id });
+    }
+  }
+}
+
+async function dispatch({ connector, action, resourceKey, args, agent, task, run }) {
+  switch (connector) {
+    case 'google_drive':
+      return dispatchGoogleDrive(action, resourceKey, args);
+    case 'github':
+      return dispatchGithub(action, resourceKey, args);
+    case 'device_bridge':
+      return dispatchDeviceBridge(action, resourceKey, args, agent, task, run);
+    default:
+      throw new Error(`Conector desconhecido: ${connector}`);
+  }
+}
+
+async function dispatchGoogleDrive(action, resourceKey, args) {
+  const accessToken = args.accessToken;
+  if (!accessToken) throw new Error('Google Drive: accessToken ausente (faça a autorização OAuth2 primeiro).');
+  switch (action) {
+    case 'list':
+      return googleDrive.listFiles({ accessToken, query: args.query });
+    case 'read':
+      return googleDrive.readFile({ accessToken, fileId: resourceKey });
+    case 'create':
+      return args.isFolder
+        ? googleDrive.createFolder({ accessToken, name: args.name, parents: args.parents })
+        : googleDrive.createFile({ accessToken, name: args.name, mimeType: args.mimeType, content: args.content, parents: args.parents });
+    case 'modify':
+      return googleDrive.modifyFile({ accessToken, fileId: resourceKey, content: args.content, mimeType: args.mimeType });
+    case 'delete':
+      return googleDrive.trashFile({ accessToken, fileId: resourceKey });
+    default:
+      throw new Error(`Ação não suportada no Google Drive: ${action}`);
+  }
+}
+
+async function dispatchGithub(action, resourceKey, args) {
+  const token = args.token;
+  if (!token) throw new Error('GitHub: token ausente.');
+  const [owner, repo, ...pathParts] = resourceKey.split('/');
+  const path = pathParts.join('/');
+  switch (action) {
+    case 'read':
+      return github.getFile({ token, owner, repo, path, ref: args.ref });
+    case 'create':
+    case 'modify':
+      return github.putFile({ token, owner, repo, path, content: args.content, message: args.message, branch: args.branch, sha: args.sha });
+    case 'delete':
+      return github.deleteFile({ token, owner, repo, path, message: args.message, branch: args.branch, sha: args.sha });
+    default:
+      throw new Error(`Ação não suportada no GitHub: ${action}`);
+  }
+}
+
+// Para computador/celular: enfileira o job e espera o agente local responder.
+async function dispatchDeviceBridge(action, resourceKey, args, agent, task, run) {
+  const job = await localBridge.enqueueJob({
+    runId: run && run.id,
+    taskId: task.id,
+    agentId: agent.id,
+    deviceName: args.deviceName,
+    action,
+    resourceKey,
+    payload: args,
+  });
+  const finished = await localBridge.waitForJob({ jobId: job.id, timeoutMs: args.timeoutMs || 25000 });
+  if (finished.status === 'pending' || finished.status === 'claimed') {
+    return {
+      pending: true,
+      jobId: finished.id,
+      note:
+        'O dispositivo ainda não respondeu (pode estar offline/fechado). Consulte novamente mais tarde ' +
+        `com GET /api/device/jobs/${finished.id} ou peça para o agente local verificar.`,
+    };
+  }
+  if (finished.status === 'failed') {
+    throw new Error(`Job do dispositivo falhou: ${JSON.stringify(finished.result)}`);
+  }
+  return finished.result;
+}
+
+module.exports = { performAction };
