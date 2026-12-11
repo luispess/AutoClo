@@ -111,4 +111,13 @@ export const api = {
   deviceJobs: {
     list: () => request('/api/device-jobs'),
   },
+
+  storage: {
+    status: () => request('/api/storage/status'),
+    list: (prefix = '') => request(`/api/storage/objects?prefix=${encodeURIComponent(prefix)}`),
+    read: (key) => request(`/api/storage/object?key=${encodeURIComponent(key)}`),
+    signedUrl: (key) => request(`/api/storage/object?key=${encodeURIComponent(key)}&signed=1`),
+    put: (data) => request('/api/storage/objects', { method: 'POST', body: data }),
+    remove: (key) => request(`/api/storage/object?key=${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  },
 };

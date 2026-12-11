@@ -1,6 +1,6 @@
-// In-memory PostgreSQL mock for AI Studio runtime (with optional Neon Pool if DATABASE_URL is configured).
+// In-memory PostgreSQL fallback for local runtime without DB, and Neon Serverless Pool when DATABASE_URL is configured.
 const crypto = require('crypto');
-const env = require('../config/env');
+require('../config/env');
 
 const store = {
   agents: [],
@@ -474,43 +474,82 @@ async function mockQuery(text, params = []) {
 }
 
 let realPool = null;
+let schemaReadyPromise = null;
 let warnedMock = false;
 
-function getPool() {
-  if (env.databaseUrl) {
-    if (!realPool) {
+async function ensureNeonSchema(pool) {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      const fs = require('fs');
+      const path = require('path');
+      const check = await pool.query(
+        "SELECT to_regclass('public.agents') AS a, to_regclass('public.webhook_events') AS w"
+      );
+      const row = check.rows[0] || {};
+      if (row.a && row.w) return;
+
+      const migrationsDir = path.join(__dirname, '..', '..', 'migrations');
+      if (!fs.existsSync(migrationsDir)) return;
+      const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+
+      const directUrl = process.env.DATABASE_URL_UNPOOLED;
+      const { Pool } = require('@neondatabase/serverless');
+      const migrationPool = directUrl ? new Pool({ connectionString: directUrl }) : pool;
       try {
-        const { Pool } = require('@neondatabase/serverless');
-        realPool = new Pool({ connectionString: env.databaseUrl });
-      } catch {
-        realPool = null;
+        for (const file of files) {
+          const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+          await migrationPool.query(sql);
+        }
+      } finally {
+        if (directUrl && migrationPool !== pool) {
+          await migrationPool.end().catch(() => {});
+        }
       }
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      throw err;
+    });
+  }
+  return schemaReadyPromise;
+}
+
+function getPool() {
+  const dbUrl = process.env.DATABASE_URL;
+  if (dbUrl) {
+    if (!realPool) {
+      const { Pool } = require('@neondatabase/serverless');
+      realPool = new Pool({ connectionString: dbUrl });
     }
-    if (realPool) return realPool;
+    return { pool: realPool, isNeon: true };
   }
 
   if (!warnedMock) {
     warnedMock = true;
-    console.warn('[AI Studio] DATABASE_URL not configured — using in-memory database mock.');
+    console.warn('[AI Studio] DATABASE_URL não configurada — usando banco em memória.');
   }
 
   return {
-    query: mockQuery,
-    connect: async () => ({
+    pool: {
       query: mockQuery,
-      release: () => {},
-    }),
+      connect: async () => ({
+        query: mockQuery,
+        release: () => {},
+      }),
+    },
+    isNeon: false,
   };
 }
 
 async function query(text, params) {
-  const p = getPool();
-  return p.query(text, params);
+  const { pool, isNeon } = getPool();
+  if (isNeon) await ensureNeonSchema(pool);
+  return pool.query(text, params);
 }
 
 async function withTransaction(fn) {
-  const p = getPool();
-  const client = await p.connect();
+  const { pool, isNeon } = getPool();
+  if (isNeon) await ensureNeonSchema(pool);
+  const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -524,4 +563,19 @@ async function withTransaction(fn) {
   }
 }
 
-module.exports = { getPool, query, withTransaction };
+async function getDbStatus() {
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl) {
+    return { provider: 'memory', configured: false, connected: true };
+  }
+  try {
+    const { pool } = getPool();
+    await ensureNeonSchema(pool);
+    await pool.query('SELECT 1');
+    return { provider: 'neon', configured: true, connected: true };
+  } catch (err) {
+    return { provider: 'neon', configured: true, connected: false, error: err.message };
+  }
+}
+
+module.exports = { getPool, query, withTransaction, getDbStatus };

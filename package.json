@@ -7,9 +7,15 @@
     "build": "vite build",
     "build:frontend": "vite build",
     "start": "node src/server.js",
+    "migrate": "node scripts/migrate.js",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
+    "@neondatabase/serverless": "^1.2.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

@@ -9,6 +9,7 @@ import Projects from './pages/Projects.jsx';
 import ProjectDetail from './pages/ProjectDetail.jsx';
 import TaskDetail from './pages/TaskDetail.jsx';
 import Devices from './pages/Devices.jsx';
+import Storage from './pages/Storage.jsx';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/tasks/:id" element={<TaskDetail />} />
           <Route path="/devices" element={<Devices />} />
+          <Route path="/storage" element={<Storage />} />
         </Route>
       </Routes>
     </ConnectionProvider>

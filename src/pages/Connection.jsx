@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useConnection } from '../components/ConnectionContext.jsx';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
@@ -47,6 +48,7 @@ export default function Connection() {
   const [ghBusy, setGhBusy] = useState(false);
   const [webhookEvents, setWebhookEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
+  const [infraStatus, setInfraStatus] = useState(null);
 
   const popupRef = useRef(null);
   const pollTimerRef = useRef(null);
@@ -67,6 +69,15 @@ export default function Connection() {
     }
   }, []);
 
+  const loadInfraStatus = useCallback(async () => {
+    try {
+      const st = await api.storage.status();
+      setInfraStatus(st);
+    } catch {
+      setInfraStatus(null);
+    }
+  }, []);
+
   const loadWebhookEvents = useCallback(async () => {
     setEventsLoading(true);
     try {
@@ -82,7 +93,8 @@ export default function Connection() {
   useEffect(() => {
     loadGithub();
     loadWebhookEvents();
-  }, [loadGithub, loadWebhookEvents]);
+    loadInfraStatus();
+  }, [loadGithub, loadWebhookEvents, loadInfraStatus]);
 
   useEffect(() => {
     function handleMessage(event) {
@@ -120,7 +132,7 @@ export default function Connection() {
       await api.health();
       await api.agents.list(); // valida o token
       setStatus('ok');
-      await Promise.all([loadGithub(), loadWebhookEvents()]);
+      await Promise.all([loadGithub(), loadWebhookEvents(), loadInfraStatus()]);
     } catch (err) {
       setStatus('err');
       setError(err);
@@ -227,6 +239,33 @@ export default function Connection() {
           </div>
         )}
       </form>
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+          <h3 style={{ margin: 0 }}>Infraestrutura: Neon DB &amp; R2 Storage</h3>
+          <Link className="link" to="/storage">Abrir Storage →</Link>
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <span
+            className={`badge ${
+              infraStatus?.db?.provider === 'neon' && infraStatus?.db?.connected
+                ? 'ok'
+                : infraStatus?.db?.configured
+                  ? 'err'
+                  : 'waiting_input'
+            }`}
+          >
+            DB: {infraStatus?.db?.provider === 'neon'
+              ? infraStatus.db.connected
+                ? 'Neon conectado'
+                : 'Neon com erro'
+              : 'Memória (configure DATABASE_URL)'}
+          </span>
+          <span className={`badge ${infraStatus?.r2?.configured ? 'ok' : 'waiting_input'}`}>
+            R2: {infraStatus?.r2?.configured ? `Bucket ${infraStatus.r2.bucket}` : 'Não configurado'}
+          </span>
+        </div>
+      </div>
 
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>

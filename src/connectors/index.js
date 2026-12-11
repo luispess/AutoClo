@@ -14,6 +14,7 @@ const { logAudit } = require('../utils/audit');
 const googleDrive = require('./googleDrive');
 const github = require('./github');
 const localBridge = require('./localBridge');
+const r2 = require('./r2');
 
 async function performAction({ agent, task, run, connector, action, resourceKey, args }) {
   assertActionAllowed({ agent, task, connector, action, resourceKey });
@@ -54,8 +55,31 @@ async function dispatch({ connector, action, resourceKey, args, agent, task, run
       return dispatchGithub(action, resourceKey, args);
     case 'device_bridge':
       return dispatchDeviceBridge(action, resourceKey, args, agent, task, run);
+    case 'r2':
+      return dispatchR2(action, resourceKey, args);
     default:
       throw new Error(`Conector desconhecido: ${connector}`);
+  }
+}
+
+async function dispatchR2(action, resourceKey, args = {}) {
+  switch (action) {
+    case 'list':
+      return r2.listObjects({ prefix: args.prefix ?? resourceKey, maxKeys: args.maxKeys });
+    case 'read':
+      return r2.readObject({ key: resourceKey });
+    case 'create':
+    case 'modify':
+      return r2.putObject({
+        key: resourceKey,
+        content: args.content ?? '',
+        contentType: args.contentType || 'text/plain; charset=utf-8',
+        isBase64: Boolean(args.isBase64),
+      });
+    case 'delete':
+      return r2.deleteObject({ key: resourceKey });
+    default:
+      throw new Error(`Ação não suportada no R2: ${action}`);
   }
 }
 

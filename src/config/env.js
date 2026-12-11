@@ -1,5 +1,9 @@
 const crypto = require('crypto');
-require('dotenv').config();
+const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
 function required(name, fallback = undefined) {
   const v = process.env[name] ?? fallback;
@@ -13,11 +17,17 @@ const cloudflareBaseUrl =
     ? `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/ai/v1`
     : undefined);
 
+const r2AccountId = required('R2_ACCOUNT_ID') || cloudflareAccountId;
+const r2Endpoint =
+  required('R2_ENDPOINT') ||
+  (r2AccountId ? `https://${r2AccountId}.r2.cloudflarestorage.com` : undefined);
+
 const runtimeJwtSecret = required('JWT_SECRET') || crypto.randomBytes(32).toString('hex');
 
 module.exports = {
   appUrl: required('APP_URL'),
   databaseUrl: required('DATABASE_URL'),
+  databaseUrlUnpooled: required('DATABASE_URL_UNPOOLED'),
   hubApiToken: required('HUB_API_TOKEN'),
   jwtSecret: runtimeJwtSecret,
   deviceBridgeToken: required('DEVICE_BRIDGE_TOKEN'),
@@ -48,6 +58,15 @@ module.exports = {
       baseUrl: required('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
       model: required('OPENROUTER_MODEL', 'openrouter/auto'),
     },
+  },
+
+  r2: {
+    accountId: r2AccountId,
+    accessKeyId: required('R2_ACCESS_KEY_ID'),
+    secretAccessKey: required('R2_SECRET_ACCESS_KEY'),
+    bucket: required('R2_BUCKET'),
+    endpoint: r2Endpoint,
+    publicUrl: required('R2_PUBLIC_URL'),
   },
 
   google: {

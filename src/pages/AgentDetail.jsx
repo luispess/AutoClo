@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 
-const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
+const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 const PROVIDERS = [
   { value: 'grok', label: 'Grok (xAI)' },
   { value: 'gemini', label: 'Gemini (Google)' },

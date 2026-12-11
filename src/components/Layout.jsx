@@ -40,6 +40,14 @@ function NavIcon({ name }) {
           <rect x="15" y="10" width="6" height="10" rx="1.5" />
         </svg>
       );
+    case 'storage':
+      return (
+        <svg {...props}>
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+          <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -51,6 +59,7 @@ const links = [
   { to: '/skills', label: 'Skills', icon: 'skills' },
   { to: '/projects', label: 'Projetos', icon: 'projects' },
   { to: '/devices', label: 'Dispositivos', icon: 'devices' },
+  { to: '/storage', label: 'Storage', icon: 'storage' },
 ];
 
 export default function Layout() {

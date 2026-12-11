@@ -1,17 +1,21 @@
 #!/usr/bin/env node
-// Aplica as migrations em migrations/*.sql, em ordem, no banco apontado por DATABASE_URL.
-require('dotenv').config();
+// Aplica as migrations em migrations/*.sql, em ordem, preferindo a conexão direta (DATABASE_URL_UNPOOLED).
 const fs = require('fs');
 const path = require('path');
+const dotenv = require('dotenv');
 const { Pool } = require('@neondatabase/serverless');
+
+dotenv.config({ path: path.resolve(__dirname, '..', '.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
 async function main() {
   const dir = path.join(__dirname, '..', 'migrations');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-  if (!process.env.DATABASE_URL) {
-    throw new Error('Defina DATABASE_URL no .env (string de conexão da Neon).');
+  const connectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('Defina DATABASE_URL_UNPOOLED ou DATABASE_URL no .env / .env.local (string de conexão da Neon).');
   }
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString });
   try {
     for (const file of files) {
       const sql = fs.readFileSync(path.join(dir, file), 'utf8');

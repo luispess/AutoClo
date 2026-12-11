@@ -11,7 +11,7 @@ const PROVIDERS = [
   { value: 'openrouter', label: 'OpenRouter' },
 ];
 
-const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
+const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 
 const DEFAULT_MODEL = {
   grok: 'grok-3',

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
-const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
+const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 const ACTIONS = ['create', 'read', 'modify', 'delete', 'list'];
 
 export default function ProjectDetail() {

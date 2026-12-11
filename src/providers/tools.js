@@ -11,24 +11,24 @@ const TOOLS = [
     name: 'file_action',
     description:
       'Cria, lê, modifica, exclui ou lista arquivos/pastas em um conector ' +
-      '(google_drive, github ou device_bridge, para o computador/celular do usuário). ' +
+      '(google_drive, github, device_bridge ou r2 para R2 Object Storage). ' +
       'Sempre passa por checagem de permissão e por um lock, para não conflitar com outro agente.',
     input_schema: {
       type: 'object',
       properties: {
-        connector: { type: 'string', enum: ['google_drive', 'github', 'device_bridge'] },
+        connector: { type: 'string', enum: ['google_drive', 'github', 'device_bridge', 'r2'] },
         action: { type: 'string', enum: ['create', 'read', 'modify', 'delete', 'list'] },
         resource_key: {
           type: 'string',
           description:
             'Identificador do recurso: fileId (Google Drive), "owner/repo/caminho/arquivo" (GitHub), ' +
-            'ou um caminho de arquivo na máquina (device_bridge).',
+            'chave do objeto no bucket (r2), ou caminho de arquivo na máquina (device_bridge).',
         },
         args: {
           type: 'object',
           description:
             'Parâmetros extras dependentes da ação/conector: name, mimeType, content, parents, isFolder ' +
-            '(google_drive); token, message, branch, sha, ref (github); deviceName, content (device_bridge).',
+            '(google_drive); token, message, branch, sha, ref (github); content, contentType, prefix (r2); deviceName, content (device_bridge).',
         },
       },
       required: ['connector', 'action', 'resource_key'],

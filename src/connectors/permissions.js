@@ -5,7 +5,7 @@
 // =====================================================================
 
 const ACTIONS = ['create', 'read', 'modify', 'delete', 'list'];
-const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
+const CONNECTORS = ['google_drive', 'github', 'device_bridge', 'r2'];
 
 class PermissionError extends Error {
   constructor(message) {

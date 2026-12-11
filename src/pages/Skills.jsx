@@ -60,7 +60,7 @@ export default function Skills() {
         </div>
         <label className="row" style={{ gap: 4, marginBottom: 14 }}>
           <input type="checkbox" checked={form.fileAction} onChange={(e) => setForm({ ...form, fileAction: e.target.checked })} />
-          Libera acesso a arquivos (google_drive / github / device_bridge)
+          Libera acesso a arquivos (google_drive / github / device_bridge / r2)
         </label>
         <button type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Criar skill'}</button>
       </form>
