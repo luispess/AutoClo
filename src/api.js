@@ -44,6 +44,7 @@ async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
     res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
+      credentials: 'include',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (err) {
@@ -64,6 +65,13 @@ async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
 
 export const api = {
   health: () => request('/api/health', { skipAuth: true }),
+
+  github: {
+    status: () => request('/api/auth/github/status', { skipAuth: true }),
+    authUrl: () => request('/api/auth/github/url', { skipAuth: true }),
+    logout: () => request('/api/auth/github/logout', { method: 'POST', skipAuth: true }),
+    webhookEvents: () => request('/api/webhooks/github/events'),
+  },
 
   agents: {
     list: () => request('/api/agents'),

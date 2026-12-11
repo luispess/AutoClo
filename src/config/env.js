@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 require('dotenv').config();
 
 function required(name, fallback = undefined) {
@@ -12,10 +13,13 @@ const cloudflareBaseUrl =
     ? `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/ai/v1`
     : undefined);
 
+const runtimeJwtSecret = required('JWT_SECRET') || crypto.randomBytes(32).toString('hex');
+
 module.exports = {
+  appUrl: required('APP_URL'),
   databaseUrl: required('DATABASE_URL'),
   hubApiToken: required('HUB_API_TOKEN'),
-  jwtSecret: required('JWT_SECRET', 'dev-secret-change-me'),
+  jwtSecret: runtimeJwtSecret,
   deviceBridgeToken: required('DEVICE_BRIDGE_TOKEN'),
 
   providers: {
@@ -53,6 +57,10 @@ module.exports = {
   },
   github: {
     token: required('GITHUB_TOKEN'),
+    clientId: required('GITHUB_CLIENT_ID'),
+    clientSecret: required('GITHUB_CLIENT_SECRET'),
+    redirectUri: required('GITHUB_REDIRECT_URI'),
+    webhookSecret: required('GITHUB_WEBHOOK_SECRET'),
   },
 
   // quantos passos (chamadas ao modelo) o motor dá por requisição HTTP antes

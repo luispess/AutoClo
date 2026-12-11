@@ -2,10 +2,12 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 
 const { requireHubToken } = require('./middleware/auth');
 const { errorHandler } = require('./middleware/errorHandler');
 const { query } = require('./db/pool');
+const { getExpectedOrigins } = require('./auth/githubOAuth');
 
 const agentsRoutes = require('./routes/agents');
 const skillsRoutes = require('./routes/skills');
@@ -13,13 +15,47 @@ const projectsRoutes = require('./routes/projects');
 const tasksRoutes = require('./routes/tasks');
 const runsRoutes = require('./routes/runs');
 const connectorsRoutes = require('./routes/connectors');
+const githubAuthRoutes = require('./routes/githubAuth');
+const { router: webhooksRoutes } = require('./routes/webhooks');
 
 function createApp() {
   const app = express();
-  app.use(cors());
-  app.use(express.json({ limit: '5mb' }));
+
+  // Confia no proxy reverso (Nginx / Vercel) para cookies Secure com SameSite=None.
+  app.set('trust proxy', 1);
+
+  const allowedOrigins = getExpectedOrigins();
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true,
+    })
+  );
+
+  // Captura rawBody para validação criptográfica HMAC SHA-256 dos webhooks do GitHub.
+  app.use(
+    express.json({
+      limit: '5mb',
+      verify: (req, _res, buf) => {
+        req.rawBody = buf;
+      },
+    })
+  );
+  app.use(cookieParser());
 
   app.get('/api/health', (req, res) => res.json({ ok: true, service: 'agent-hub-backend' }));
+
+  // OAuth / Callback do GitHub (/api/auth/github/url, /api/auth/callback/github, /api/auth/github/status, /api/auth/github/logout)
+  app.use('/api/auth', githubAuthRoutes);
+
+  // Webhooks do GitHub (/api/webhooks/github e /api/webhooks/github/events)
+  app.use('/api/webhooks', webhooksRoutes);
 
   // Rotas do bridge local têm seu próprio token (DEVICE_BRIDGE_TOKEN), por
   // isso ficam fora do requireHubToken abaixo.

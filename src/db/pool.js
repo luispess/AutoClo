@@ -12,6 +12,7 @@ const store = {
   runs: [],
   audit_log: [],
   device_jobs: [],
+  webhook_events: [],
 };
 
 let auditSeq = 1;
@@ -419,6 +420,54 @@ async function mockQuery(text, params = []) {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, 50);
     return { rows: rows.map(clone) };
+  }
+
+  // --- WEBHOOK_EVENTS ---
+  if (upper.startsWith('INSERT INTO WEBHOOK_EVENTS')) {
+    const [deliveryId, event, action, repository, sender, summary, payloadRaw] = params;
+    const row = {
+      id: crypto.randomUUID(),
+      delivery_id: deliveryId,
+      event,
+      action: action || null,
+      repository: repository || null,
+      sender: sender || null,
+      summary: summary || '',
+      payload: parseJson(payloadRaw, {}),
+      created_at: new Date().toISOString(),
+    };
+    store.webhook_events.push(row);
+    return {
+      rows: [
+        clone({
+          id: row.id,
+          delivery_id: row.delivery_id,
+          event: row.event,
+          action: row.action,
+          repository: row.repository,
+          sender: row.sender,
+          summary: row.summary,
+          created_at: row.created_at,
+        }),
+      ],
+    };
+  }
+
+  if (upper.includes('FROM WEBHOOK_EVENTS ORDER BY CREATED_AT DESC')) {
+    const rows = [...store.webhook_events]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 50)
+      .map((r) => ({
+        id: r.id,
+        delivery_id: r.delivery_id,
+        event: r.event,
+        action: r.action,
+        repository: r.repository,
+        sender: r.sender,
+        summary: r.summary,
+        created_at: r.created_at,
+      }));
+    return { rows };
   }
 
   return { rows: [] };

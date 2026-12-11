@@ -150,3 +150,20 @@ CREATE TABLE IF NOT EXISTS device_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_device_jobs_status ON device_jobs(device_name, status);
+
+-- ---------------------------------------------------------------------
+-- Eventos recebidos via GitHub Webhook
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  delivery_id TEXT NOT NULL,
+  event       TEXT NOT NULL,
+  action      TEXT,
+  repository  TEXT,
+  sender      TEXT,
+  summary     TEXT NOT NULL DEFAULT '',
+  payload     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_events_created ON webhook_events(created_at DESC);

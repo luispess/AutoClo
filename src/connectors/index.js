@@ -81,7 +81,8 @@ async function dispatchGoogleDrive(action, resourceKey, args) {
 }
 
 async function dispatchGithub(action, resourceKey, args) {
-  const token = args.token;
+  const env = require('../config/env');
+  const token = args.token || env.github.token;
   if (!token) throw new Error('GitHub: token ausente.');
   const [owner, repo, ...pathParts] = resourceKey.split('/');
   const path = pathParts.join('/');
