@@ -1,8 +1,11 @@
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 
 const { requireHubToken } = require('./middleware/auth');
 const { errorHandler } = require('./middleware/errorHandler');
+const { query } = require('./db/pool');
 
 const agentsRoutes = require('./routes/agents');
 const skillsRoutes = require('./routes/skills');
@@ -28,6 +31,25 @@ function createApp() {
   app.use('/api/projects', requireHubToken, projectsRoutes);
   app.use('/api/tasks', requireHubToken, tasksRoutes);
   app.use('/api/runs', requireHubToken, runsRoutes);
+  app.get('/api/device-jobs', requireHubToken, async (req, res, next) => {
+    try {
+      const { rows } = await query('SELECT * FROM device_jobs ORDER BY created_at DESC LIMIT 50');
+      res.json(rows);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
+
+  const distDir = path.join(__dirname, '..', 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 
   app.use((req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
   app.use(errorHandler);

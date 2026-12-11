@@ -68,19 +68,21 @@ export default function Skills() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Skills cadastradas</h3>
         {loading ? <p className="muted">Carregando...</p> : skills.length === 0 ? <p className="muted">Nenhuma skill ainda.</p> : (
-          <table>
-            <thead><tr><th>Nome</th><th>Descrição</th><th>Ferramentas</th><th></th></tr></thead>
-            <tbody>
-              {skills.map((s) => (
-                <tr key={s.id}>
-                  <td>{s.name}</td>
-                  <td>{s.description}</td>
-                  <td>{(s.allowed_tools || []).join(', ') || '—'}</td>
-                  <td><button className="danger" onClick={() => handleDelete(s.id)}>Excluir</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="responsive-table">
+              <thead><tr><th>Nome</th><th>Descrição</th><th>Ferramentas</th><th></th></tr></thead>
+              <tbody>
+                {skills.map((s) => (
+                  <tr key={s.id}>
+                    <td data-label="Nome">{s.name}</td>
+                    <td data-label="Descrição">{s.description || '—'}</td>
+                    <td data-label="Ferramentas">{(s.allowed_tools || []).join(', ') || '—'}</td>
+                    <td className="td-actions"><button className="danger" onClick={() => handleDelete(s.id)}>Excluir</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

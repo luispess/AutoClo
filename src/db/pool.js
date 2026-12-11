@@ -1,19 +1,457 @@
-const { Pool } = require('@neondatabase/serverless');
+// In-memory PostgreSQL mock for AI Studio runtime (with optional Neon Pool if DATABASE_URL is configured).
+const crypto = require('crypto');
 const env = require('../config/env');
 
-let pool;
+const store = {
+  agents: [],
+  skills: [],
+  agent_skills: [],
+  projects: [],
+  tasks: [],
+  resource_locks: [],
+  runs: [],
+  audit_log: [],
+  device_jobs: [],
+};
 
-// Reutiliza o pool entre invocações "quentes" da função serverless da Vercel.
-function getPool() {
-  if (!pool) {
-    if (!env.databaseUrl) {
-      throw new Error(
-        'DATABASE_URL não configurada. Defina a connection string do Neon (veja .env.example).'
-      );
+let auditSeq = 1;
+
+function parseJson(val, fallback) {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
     }
-    pool = new Pool({ connectionString: env.databaseUrl });
   }
-  return pool;
+  return val;
+}
+
+function clone(obj) {
+  return obj ? JSON.parse(JSON.stringify(obj)) : obj;
+}
+
+function normalizeSql(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+async function mockQuery(text, params = []) {
+  const sql = normalizeSql(text);
+  const upper = sql.toUpperCase();
+
+  if (upper === 'BEGIN' || upper === 'COMMIT' || upper === 'ROLLBACK') {
+    return { rows: [] };
+  }
+
+  // --- AGENTS ---
+  if (upper.startsWith('INSERT INTO AGENTS')) {
+    const [name, provider, model, systemPrompt, permissionsRaw] = params;
+    if (store.agents.some((a) => a.name === name)) {
+      const err = new Error(`Já existe um agente com o nome "${name}".`);
+      err.status = 409;
+      err.publicMessage = err.message;
+      throw err;
+    }
+    const now = new Date().toISOString();
+    const row = {
+      id: crypto.randomUUID(),
+      name,
+      provider,
+      model,
+      system_prompt: systemPrompt || '',
+      permissions: parseJson(permissionsRaw, { create: true, modify: true, delete: false, connectors: [] }),
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    store.agents.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'SELECT * FROM AGENTS ORDER BY CREATED_AT DESC') {
+    const rows = [...store.agents].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper === 'SELECT * FROM AGENTS WHERE ID = $1') {
+    const row = store.agents.find((a) => a.id === params[0]);
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('UPDATE AGENTS SET')) {
+    const id = params[params.length - 1];
+    const row = store.agents.find((a) => a.id === id);
+    if (!row) return { rows: [] };
+    const setPart = sql.slice(sql.toUpperCase().indexOf('SET ') + 4, sql.toUpperCase().indexOf(' WHERE '));
+    const assignments = setPart.split(',').map((s) => s.trim());
+    for (const part of assignments) {
+      const m = part.match(/^(\w+)\s*=\s*\$(\d+)$/);
+      if (m) {
+        const col = m[1];
+        const idx = Number(m[2]) - 1;
+        row[col] = col === 'permissions' ? parseJson(params[idx], row.permissions) : params[idx];
+      }
+    }
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'DELETE FROM AGENTS WHERE ID = $1') {
+    const id = params[0];
+    store.agents = store.agents.filter((a) => a.id !== id);
+    store.agent_skills = store.agent_skills.filter((as) => as.agent_id !== id);
+    store.tasks.forEach((t) => {
+      if (t.agent_id === id) t.agent_id = null;
+    });
+    return { rows: [] };
+  }
+
+  // --- AGENT_SKILLS ---
+  if (upper.startsWith('INSERT INTO AGENT_SKILLS')) {
+    const [agentId, skillId] = params;
+    const exists = store.agent_skills.some((r) => r.agent_id === agentId && r.skill_id === skillId);
+    if (!exists) store.agent_skills.push({ agent_id: agentId, skill_id: skillId });
+    return { rows: [] };
+  }
+
+  if (upper === 'DELETE FROM AGENT_SKILLS WHERE AGENT_ID = $1 AND SKILL_ID = $2') {
+    const [agentId, skillId] = params;
+    store.agent_skills = store.agent_skills.filter((r) => !(r.agent_id === agentId && r.skill_id === skillId));
+    return { rows: [] };
+  }
+
+  if (upper.startsWith('SELECT S.* FROM SKILLS S JOIN AGENT_SKILLS')) {
+    const agentId = params[0];
+    const skillIds = new Set(store.agent_skills.filter((r) => r.agent_id === agentId).map((r) => r.skill_id));
+    const rows = store.skills.filter((s) => skillIds.has(s.id));
+    return { rows: rows.map(clone) };
+  }
+
+  // --- SKILLS ---
+  if (upper.startsWith('INSERT INTO SKILLS')) {
+    const [name, description, instructions, allowedToolsRaw] = params;
+    if (store.skills.some((s) => s.name === name)) {
+      const err = new Error(`Já existe uma skill com o nome "${name}".`);
+      err.status = 409;
+      err.publicMessage = err.message;
+      throw err;
+    }
+    const row = {
+      id: crypto.randomUUID(),
+      name,
+      description: description || '',
+      instructions: instructions || '',
+      allowed_tools: parseJson(allowedToolsRaw, []),
+      created_at: new Date().toISOString(),
+    };
+    store.skills.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'SELECT * FROM SKILLS ORDER BY CREATED_AT DESC') {
+    const rows = [...store.skills].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper === 'SELECT * FROM SKILLS WHERE ID = $1') {
+    const row = store.skills.find((s) => s.id === params[0]);
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('UPDATE SKILLS SET')) {
+    const id = params[params.length - 1];
+    const row = store.skills.find((s) => s.id === id);
+    if (!row) return { rows: [] };
+    const setPart = sql.slice(sql.toUpperCase().indexOf('SET ') + 4, sql.toUpperCase().indexOf(' WHERE '));
+    const assignments = setPart.split(',').map((s) => s.trim());
+    for (const part of assignments) {
+      const m = part.match(/^(\w+)\s*=\s*\$(\d+)$/);
+      if (m) {
+        const col = m[1];
+        const idx = Number(m[2]) - 1;
+        row[col] = col === 'allowed_tools' ? parseJson(params[idx], row.allowed_tools) : params[idx];
+      }
+    }
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'DELETE FROM SKILLS WHERE ID = $1') {
+    const id = params[0];
+    store.skills = store.skills.filter((s) => s.id !== id);
+    store.agent_skills = store.agent_skills.filter((as) => as.skill_id !== id);
+    return { rows: [] };
+  }
+
+  // --- PROJECTS ---
+  if (upper.startsWith('INSERT INTO PROJECTS')) {
+    const [name, description] = params;
+    const row = {
+      id: crypto.randomUUID(),
+      name,
+      description: description || '',
+      created_at: new Date().toISOString(),
+    };
+    store.projects.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'SELECT * FROM PROJECTS ORDER BY CREATED_AT DESC') {
+    const rows = [...store.projects].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return { rows: rows.map(clone) };
+  }
+
+  // --- TASKS ---
+  if (upper.startsWith('INSERT INTO TASKS')) {
+    const [projectId, agentId, title, instructions, resourceScopeRaw, dependsOn] = params;
+    const now = new Date().toISOString();
+    const row = {
+      id: crypto.randomUUID(),
+      project_id: projectId,
+      agent_id: agentId || null,
+      title,
+      instructions,
+      resource_scope: parseJson(resourceScopeRaw, []),
+      status: 'pending',
+      depends_on: Array.isArray(dependsOn) ? dependsOn : [],
+      created_at: now,
+      updated_at: now,
+    };
+    store.tasks.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'SELECT * FROM TASKS WHERE PROJECT_ID = $1 ORDER BY CREATED_AT ASC') {
+    const rows = store.tasks
+      .filter((t) => t.project_id === params[0])
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper === 'SELECT * FROM TASKS ORDER BY CREATED_AT ASC') {
+    const rows = [...store.tasks].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper === 'SELECT * FROM TASKS WHERE ID = $1') {
+    const row = store.tasks.find((t) => t.id === params[0]);
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('UPDATE TASKS SET STATUS = $2')) {
+    const [id, status] = params;
+    const row = store.tasks.find((t) => t.id === id);
+    if (!row) return { rows: [] };
+    row.status = status;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE TASKS SET AGENT_ID = $2')) {
+    const [id, agentId] = params;
+    const row = store.tasks.find((t) => t.id === id);
+    if (!row) return { rows: [] };
+    row.agent_id = agentId || null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('SELECT ID, STATUS FROM TASKS WHERE ID = ANY')) {
+    const ids = new Set(params[0] || []);
+    const rows = store.tasks.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, status: t.status }));
+    return { rows };
+  }
+
+  // --- RESOURCE_LOCKS ---
+  if (upper === 'DELETE FROM RESOURCE_LOCKS WHERE EXPIRES_AT < NOW()') {
+    const now = Date.now();
+    store.resource_locks = store.resource_locks.filter((l) => new Date(l.expires_at).getTime() >= now);
+    return { rows: [] };
+  }
+
+  if (upper.startsWith('SELECT * FROM RESOURCE_LOCKS WHERE RESOURCE_KEY = $1')) {
+    const row = store.resource_locks.find((l) => l.resource_key === params[0]);
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('INSERT INTO RESOURCE_LOCKS')) {
+    const [resourceKey, taskId, agentId, expiresAt] = params;
+    const now = new Date().toISOString();
+    const exp = expiresAt instanceof Date ? expiresAt.toISOString() : String(expiresAt);
+    const existing = store.resource_locks.find((l) => l.resource_key === resourceKey);
+    if (existing) {
+      existing.task_id = taskId;
+      existing.agent_id = agentId;
+      existing.locked_at = now;
+      existing.expires_at = exp;
+    } else {
+      store.resource_locks.push({
+        resource_key: resourceKey,
+        task_id: taskId,
+        agent_id: agentId,
+        locked_at: now,
+        expires_at: exp,
+      });
+    }
+    return { rows: [] };
+  }
+
+  if (upper === 'DELETE FROM RESOURCE_LOCKS WHERE RESOURCE_KEY = $1 AND TASK_ID = $2') {
+    const [resourceKey, taskId] = params;
+    store.resource_locks = store.resource_locks.filter(
+      (l) => !(l.resource_key === resourceKey && l.task_id === taskId)
+    );
+    return { rows: [] };
+  }
+
+  if (upper === 'DELETE FROM RESOURCE_LOCKS WHERE TASK_ID = $1') {
+    store.resource_locks = store.resource_locks.filter((l) => l.task_id !== params[0]);
+    return { rows: [] };
+  }
+
+  // --- RUNS ---
+  if (upper.startsWith('INSERT INTO RUNS')) {
+    const [taskId, agentId, messagesRaw] = params;
+    const now = new Date().toISOString();
+    const row = {
+      id: crypto.randomUUID(),
+      task_id: taskId,
+      agent_id: agentId,
+      status: 'running',
+      messages: parseJson(messagesRaw, []),
+      step_count: 0,
+      result: null,
+      error: null,
+      created_at: now,
+      updated_at: now,
+    };
+    store.runs.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper === 'SELECT * FROM RUNS WHERE ID = $1') {
+    const row = store.runs.find((r) => r.id === params[0]);
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET MESSAGES = $2')) {
+    const [id, messagesRaw, stepCount, status, resultRaw, error] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
+    row.messages = parseJson(messagesRaw, row.messages);
+    row.step_count = stepCount;
+    row.status = status;
+    row.result = resultRaw ? parseJson(resultRaw, null) : null;
+    row.error = error || null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  // --- AUDIT_LOG ---
+  if (upper.startsWith('INSERT INTO AUDIT_LOG')) {
+    const [runId, taskId, agentId, connector, action, resourceKey, success, detailRaw] = params;
+    store.audit_log.push({
+      id: auditSeq++,
+      run_id: runId,
+      task_id: taskId,
+      agent_id: agentId,
+      connector,
+      action,
+      resource_key: resourceKey,
+      success,
+      detail: detailRaw ? parseJson(detailRaw, null) : null,
+      created_at: new Date().toISOString(),
+    });
+    return { rows: [] };
+  }
+
+  // --- DEVICE_JOBS ---
+  if (upper.startsWith('INSERT INTO DEVICE_JOBS')) {
+    const [runId, taskId, agentId, deviceName, action, resourceKey, payloadRaw] = params;
+    const row = {
+      id: crypto.randomUUID(),
+      run_id: runId,
+      task_id: taskId,
+      agent_id: agentId,
+      device_name: deviceName,
+      action,
+      resource_key: resourceKey,
+      payload: parseJson(payloadRaw, {}),
+      status: 'pending',
+      result: null,
+      created_at: new Date().toISOString(),
+      claimed_at: null,
+      finished_at: null,
+    };
+    store.device_jobs.push(row);
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith("UPDATE DEVICE_JOBS SET STATUS = 'CLAIMED'")) {
+    const deviceName = params[0];
+    const pending = store.device_jobs
+      .filter((j) => j.device_name === deviceName && j.status === 'pending')
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    if (!pending.length) return { rows: [] };
+    const job = pending[0];
+    job.status = 'claimed';
+    job.claimed_at = new Date().toISOString();
+    return { rows: [clone(job)] };
+  }
+
+  if (upper.startsWith('UPDATE DEVICE_JOBS SET STATUS = $2')) {
+    const [id, status, resultRaw] = params;
+    const job = store.device_jobs.find((j) => j.id === id);
+    if (!job) return { rows: [] };
+    job.status = status;
+    job.result = parseJson(resultRaw, {});
+    job.finished_at = new Date().toISOString();
+    return { rows: [clone(job)] };
+  }
+
+  if (upper === 'SELECT * FROM DEVICE_JOBS WHERE ID = $1') {
+    const job = store.device_jobs.find((j) => j.id === params[0]);
+    return { rows: job ? [clone(job)] : [] };
+  }
+
+  if (upper.startsWith('SELECT * FROM DEVICE_JOBS ORDER BY CREATED_AT DESC')) {
+    const rows = [...store.device_jobs]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 50);
+    return { rows: rows.map(clone) };
+  }
+
+  return { rows: [] };
+}
+
+let realPool = null;
+let warnedMock = false;
+
+function getPool() {
+  if (env.databaseUrl) {
+    if (!realPool) {
+      try {
+        const { Pool } = require('@neondatabase/serverless');
+        realPool = new Pool({ connectionString: env.databaseUrl });
+      } catch {
+        realPool = null;
+      }
+    }
+    if (realPool) return realPool;
+  }
+
+  if (!warnedMock) {
+    warnedMock = true;
+    console.warn('[AI Studio] DATABASE_URL not configured — using in-memory database mock.');
+  }
+
+  return {
+    query: mockQuery,
+    connect: async () => ({
+      query: mockQuery,
+      release: () => {},
+    }),
+  };
 }
 
 async function query(text, params) {
@@ -21,7 +459,6 @@ async function query(text, params) {
   return p.query(text, params);
 }
 
-// Executa uma função dentro de uma transação, com COMMIT/ROLLBACK automáticos.
 async function withTransaction(fn) {
   const p = getPool();
   const client = await p.connect();

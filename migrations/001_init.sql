@@ -10,7 +10,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS agents (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name          TEXT NOT NULL UNIQUE,
-  provider      TEXT NOT NULL CHECK (provider IN ('anthropic', 'gemini', 'deepseek', 'openai_compatible')),
+  provider      TEXT NOT NULL CHECK (provider IN ('grok', 'gemini', 'deepseek', 'cloudflare_workers', 'openrouter')),
   model         TEXT NOT NULL,
   system_prompt TEXT NOT NULL DEFAULT '',
   -- Permissões globais de arquivo/conector deste agente (podem ser restringidas por tarefa)

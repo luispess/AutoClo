@@ -98,12 +98,12 @@ export default function TaskDetail() {
       <ErrorBox error={error} />
 
       <div className="card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <p><strong>Status:</strong> <StatusBadge status={task.status} /></p>
-            <p className="muted" style={{ maxWidth: 560 }}>{task.instructions}</p>
+        <div className="task-header-grid">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ marginTop: 0 }}><strong>Status:</strong> <StatusBadge status={task.status} /></p>
+            <p className="muted" style={{ maxWidth: 560, marginBottom: 0 }}>{task.instructions}</p>
           </div>
-          <div className="col" style={{ minWidth: 220 }}>
+          <div className="col task-agent-select">
             <label>Agente designado</label>
             <select value={task.agent_id || ''} onChange={(e) => handleAssign(e.target.value)}>
               <option value="">— nenhum —</option>
@@ -121,10 +121,12 @@ export default function TaskDetail() {
           </button>
         ) : (
           <>
-            <p><strong>Run:</strong> {run.id} — <StatusBadge status={run.status} /> ({run.step_count} passos)</p>
+            <p style={{ overflowWrap: 'anywhere' }}>
+              <strong>Run:</strong> {run.id} — <StatusBadge status={run.status} /> ({run.step_count} passos)
+            </p>
             {run.error && <div className="error-box">{run.error}</div>}
             {run.result && <p className="muted"><strong>Resumo:</strong> {run.result.summary}</p>}
-            <div className="row" style={{ marginBottom: 14 }}>
+            <div className="row btn-row-mobile" style={{ marginBottom: 14 }}>
               <button onClick={handleStep} disabled={busy || run.status !== 'running'}>Avançar um passo</button>
               <button className="secondary" onClick={handleAutoRun} disabled={busy || run.status !== 'running'}>
                 Rodar até terminar

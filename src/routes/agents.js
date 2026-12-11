@@ -1,5 +1,6 @@
 const express = require('express');
 const registry = require('../agents/registry');
+const { VALID_PROVIDERS } = require('../providers');
 
 const router = express.Router();
 
@@ -8,6 +9,9 @@ router.post('/', async (req, res, next) => {
     const { name, provider, model, systemPrompt, permissions } = req.body;
     if (!name || !provider || !model) {
       return res.status(400).json({ error: 'name, provider e model são obrigatórios.' });
+    }
+    if (!VALID_PROVIDERS.includes(provider)) {
+      return res.status(400).json({ error: `Provedor inválido. Use um de: ${VALID_PROVIDERS.join(', ')}.` });
     }
     const agent = await registry.createAgent({ name, provider, model, systemPrompt, permissions });
     res.status(201).json(agent);
@@ -29,6 +33,9 @@ router.get('/:id', async (req, res, next) => {
 
 router.patch('/:id', async (req, res, next) => {
   try {
+    if (req.body.provider !== undefined && !VALID_PROVIDERS.includes(req.body.provider)) {
+      return res.status(400).json({ error: `Provedor inválido. Use um de: ${VALID_PROVIDERS.join(', ')}.` });
+    }
     const agent = await registry.updateAgent(req.params.id, req.body);
     if (!agent) return res.status(404).json({ error: 'Agente não encontrado.' });
     res.json(agent);

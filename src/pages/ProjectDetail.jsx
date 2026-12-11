@@ -98,22 +98,26 @@ export default function ProjectDetail() {
         <div style={{ marginBottom: 14 }}>
           <label>Escopo de recursos (o que esta tarefa pode tocar — isola de outras tarefas/agentes)</label>
           {scopeRules.map((rule, i) => (
-            <div key={i} className="row" style={{ marginTop: 8, background: 'var(--panel-2)', padding: 8, borderRadius: 8 }}>
-              <select value={rule.connector} onChange={(e) => updateScopeRule(i, { connector: e.target.value })}>
-                {CONNECTORS.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <input
-                placeholder="prefixo do caminho (opcional)"
-                value={rule.pathPrefix}
-                onChange={(e) => updateScopeRule(i, { pathPrefix: e.target.value })}
-                style={{ flex: 1, minWidth: 160 }}
-              />
-              {ACTIONS.map((a) => (
-                <label key={a} className="row" style={{ gap: 3, fontSize: 12 }}>
-                  <input type="checkbox" checked={rule.actions.includes(a)} onChange={() => toggleScopeAction(i, a)} /> {a}
-                </label>
-              ))}
-              <button type="button" className="secondary" onClick={() => removeScopeRule(i)}>remover</button>
+            <div key={i} className="scope-rule">
+              <div className="scope-rule-fields">
+                <select value={rule.connector} onChange={(e) => updateScopeRule(i, { connector: e.target.value })}>
+                  {CONNECTORS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input
+                  placeholder="prefixo do caminho (opcional)"
+                  value={rule.pathPrefix}
+                  onChange={(e) => updateScopeRule(i, { pathPrefix: e.target.value })}
+                  style={{ flex: 1 }}
+                />
+              </div>
+              <div className="scope-rule-actions">
+                {ACTIONS.map((a) => (
+                  <label key={a} className="row" style={{ gap: 6, fontSize: 13 }}>
+                    <input type="checkbox" checked={rule.actions.includes(a)} onChange={() => toggleScopeAction(i, a)} /> {a}
+                  </label>
+                ))}
+                <button type="button" className="secondary" style={{ marginLeft: 'auto' }} onClick={() => removeScopeRule(i)}>remover</button>
+              </div>
             </div>
           ))}
           <button type="button" className="secondary" style={{ marginTop: 8 }} onClick={addScopeRule}>+ adicionar regra de escopo</button>
@@ -126,7 +130,7 @@ export default function ProjectDetail() {
             <div className="pill-list" style={{ marginTop: 6 }}>
               {tasks.map((t) => (
                 <label key={t.id} className="pill" style={{ cursor: 'pointer' }}>
-                  <input type="checkbox" checked={form.dependsOn.includes(t.id)} onChange={() => toggleDependsOn(t.id)} style={{ margin: 0 }} />
+                  <input type="checkbox" checked={form.dependsOn.includes(t.id)} onChange={() => toggleDependsOn(t.id)} />
                   {t.title}
                 </label>
               ))}
@@ -140,22 +144,23 @@ export default function ProjectDetail() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Tarefas</h3>
         {tasks.length === 0 ? <p className="muted">Nenhuma tarefa ainda.</p> : (
-          <table>
-            <thead><tr><th>Título</th><th>Agente</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {tasks.map((t) => {
-                const agent = agents.find((a) => a.id === t.agent_id);
-                return (
-                  <tr key={t.id}>
-                    <td><Link className="link" to={`/tasks/${t.id}`}>{t.title}</Link></td>
-                    <td>{agent ? agent.name : '—'}</td>
-                    <td><StatusBadge status={t.status} /></td>
-                    <td></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="responsive-table">
+              <thead><tr><th>Título</th><th>Agente</th><th>Status</th></tr></thead>
+              <tbody>
+                {tasks.map((t) => {
+                  const agent = agents.find((a) => a.id === t.agent_id);
+                  return (
+                    <tr key={t.id}>
+                      <td data-label="Título"><Link className="link" to={`/tasks/${t.id}`}>{t.title}</Link></td>
+                      <td data-label="Agente">{agent ? agent.name : '—'}</td>
+                      <td data-label="Status"><StatusBadge status={t.status} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

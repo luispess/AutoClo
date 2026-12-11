@@ -1,6 +1,5 @@
-// Adaptador para qualquer API compatível com a OpenAI Chat Completions
-// (DeepSeek, Groq, OpenRouter, Mistral, etc.) — tool calling no formato OpenAI.
-// Docs do DeepSeek: https://api-docs.deepseek.com/
+// Adaptador para APIs compatíveis com OpenAI Chat Completions
+// (Grok/xAI, DeepSeek, Cloudflare Workers AI, OpenRouter) — tool calling no formato OpenAI.
 const { ProviderError } = require('./base');
 
 function toOpenAiTools(tools) {
@@ -20,9 +19,10 @@ function toOpenAiMessages(systemPrompt, messages) {
     if (m.role === 'assistant') {
       const textBlocks = m.content.filter((b) => b.type === 'text');
       const toolUses = m.content.filter((b) => b.type === 'tool_use');
+      const text = textBlocks.map((b) => b.text).join('\n');
       out.push({
         role: 'assistant',
-        content: textBlocks.map((b) => b.text).join('\n') || null,
+        content: text || (toolUses.length ? null : ''),
         tool_calls: toolUses.length
           ? toolUses.map((t) => ({
               id: t.id,
@@ -49,13 +49,30 @@ function toOpenAiMessages(systemPrompt, messages) {
   return out;
 }
 
-async function step({ apiKey, baseUrl, model, systemPrompt, messages, tools }) {
-  if (!apiKey) throw new ProviderError('API key do provedor OpenAI-compatível não configurada.', 500);
-  const url = `${(baseUrl || 'https://api.deepseek.com').replace(/\/$/, '')}/chat/completions`;
+async function step({
+  apiKey,
+  baseUrl,
+  model,
+  systemPrompt,
+  messages,
+  tools,
+  providerLabel = 'OpenAI-compatível',
+  apiKeyEnvName = 'API key',
+  baseUrlEnvName = 'base URL',
+  extraHeaders = {},
+}) {
+  if (!apiKey) throw new ProviderError(`${apiKeyEnvName} não configurada para ${providerLabel}.`, 500);
+  if (!baseUrl) throw new ProviderError(`${baseUrlEnvName} não configurada para ${providerLabel}.`, 500);
+
+  const url = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'content-type': 'application/json',
+      ...extraHeaders,
+    },
     body: JSON.stringify({
       model,
       messages: toOpenAiMessages(systemPrompt, messages),
@@ -65,7 +82,7 @@ async function step({ apiKey, baseUrl, model, systemPrompt, messages, tools }) {
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new ProviderError(`Provedor OpenAI-compatível: ${res.status} ${text}`, res.status);
+    throw new ProviderError(`${providerLabel}: ${res.status} ${text}`, res.status);
   }
   const data = await res.json();
   const choice = (data.choices || [])[0];
@@ -93,7 +110,7 @@ async function step({ apiKey, baseUrl, model, systemPrompt, messages, tools }) {
 
 function safeJsonParse(str) {
   try {
-    return JSON.parse(str);
+    return typeof str === 'string' ? JSON.parse(str) : str || {};
   } catch {
     return {};
   }

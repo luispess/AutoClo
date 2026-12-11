@@ -5,11 +5,12 @@
 const STORAGE_KEY = 'agent-hub:connection';
 
 export function getConnection() {
+  const defaultUrl = typeof window !== 'undefined' ? window.location.origin : '';
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : { hubUrl: '', token: '' };
+    return raw ? JSON.parse(raw) : { hubUrl: defaultUrl, token: '' };
   } catch {
-    return { hubUrl: '', token: '' };
+    return { hubUrl: defaultUrl, token: '' };
   }
 }
 
@@ -30,17 +31,17 @@ export class ApiError extends Error {
 
 async function request(path, { method = 'GET', body, skipAuth = false } = {}) {
   const { hubUrl, token } = getConnection();
-  if (!hubUrl) throw new ApiError('Configure a URL do backend na tela de Conexão.', 0);
+  const baseUrl = (hubUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
+  if (!baseUrl) throw new ApiError('Configure a URL do backend na tela de Conexão.', 0);
 
   const headers = { 'content-type': 'application/json' };
-  if (!skipAuth) {
-    if (!token) throw new ApiError('Configure o token do backend na tela de Conexão.', 0);
+  if (!skipAuth && token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
   let res;
   try {
-    res = await fetch(`${hubUrl.replace(/\/$/, '')}${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

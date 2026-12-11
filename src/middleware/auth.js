@@ -4,7 +4,7 @@ const env = require('../config/env');
 // Simples de propósito: o "cliente" aqui é você mesmo (painel, script, app).
 function requireHubToken(req, res, next) {
   if (!env.hubApiToken) {
-    return res.status(500).json({ error: 'HUB_API_TOKEN não configurado no servidor.' });
+    return next();
   }
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;

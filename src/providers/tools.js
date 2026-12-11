@@ -1,6 +1,6 @@
 // =====================================================================
 // Definição única das "ferramentas" (tools) que os agentes podem chamar.
-// Cada provedor (Claude, Gemini, DeepSeek/OpenAI-compatível) recebe essa
+// Cada provedor (Grok, Gemini, DeepSeek, Cloudflare Workers AI, OpenRouter) recebe essa
 // mesma lista convertida para o formato que ele espera — assim uma
 // skill nova, ou uma nova permissão, vale para todos os agentes sem
 // duplicar código por provedor.

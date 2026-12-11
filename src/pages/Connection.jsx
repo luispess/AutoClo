@@ -5,7 +5,7 @@ import ErrorBox from '../components/ErrorBox.jsx';
 
 export default function Connection() {
   const { connection, update, reset } = useConnection();
-  const [hubUrl, setHubUrl] = useState(connection.hubUrl || '');
+  const [hubUrl, setHubUrl] = useState(connection.hubUrl || (typeof window !== 'undefined' ? window.location.origin : ''));
   const [token, setToken] = useState(connection.token || '');
   const [status, setStatus] = useState(null); // 'ok' | 'err' | null
   const [error, setError] = useState(null);
@@ -50,13 +50,12 @@ export default function Connection() {
           <label>HUB_API_TOKEN</label>
           <input
             type="password"
-            placeholder="token configurado no backend"
+            placeholder="token configurado no backend (opcional se não definido)"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            required
           />
         </div>
-        <div className="row">
+        <div className="row btn-row-mobile">
           <button type="submit" disabled={testing}>{testing ? 'Testando...' : 'Salvar e testar conexão'}</button>
           <button type="button" className="secondary" onClick={() => { reset(); setHubUrl(''); setToken(''); setStatus(null); }}>
             Limpar

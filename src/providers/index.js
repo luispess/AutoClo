@@ -1,42 +1,77 @@
 const env = require('../config/env');
-const anthropic = require('./anthropic');
 const gemini = require('./gemini');
-const deepseek = require('./openaiCompatible');
 const openaiCompatible = require('./openaiCompatible');
 
+const VALID_PROVIDERS = ['grok', 'gemini', 'deepseek', 'cloudflare_workers', 'openrouter'];
+
 // Resolve o adaptador + credenciais a partir do registro do agente no banco.
-// `agent.provider` é um dos: 'anthropic' | 'gemini' | 'deepseek' | 'openai_compatible'.
+// `agent.provider` é um dos: 'grok' | 'gemini' | 'deepseek' | 'cloudflare_workers' | 'openrouter'.
 function resolveProvider(agent) {
   switch (agent.provider) {
-    case 'anthropic':
-      return {
-        adapter: anthropic,
-        call: (args) => anthropic.step({ apiKey: env.providers.anthropic.apiKey, model: agent.model, ...args }),
-      };
-    case 'gemini':
-      return {
-        adapter: gemini,
-        call: (args) => gemini.step({ apiKey: env.providers.gemini.apiKey, model: agent.model, ...args }),
-      };
-    case 'deepseek':
-      return {
-        adapter: deepseek,
-        call: (args) =>
-          deepseek.step({
-            apiKey: env.providers.deepseek.apiKey,
-            baseUrl: 'https://api.deepseek.com',
-            model: agent.model,
-            ...args,
-          }),
-      };
-    case 'openai_compatible':
+    case 'grok':
       return {
         adapter: openaiCompatible,
         call: (args) =>
           openaiCompatible.step({
-            apiKey: env.providers.openai_compatible.apiKey,
-            baseUrl: env.providers.openai_compatible.baseUrl,
-            model: agent.model,
+            apiKey: env.providers.grok.apiKey,
+            baseUrl: env.providers.grok.baseUrl,
+            model: agent.model || env.providers.grok.model,
+            providerLabel: 'Grok (xAI)',
+            apiKeyEnvName: 'GROK_API_KEY',
+            baseUrlEnvName: 'GROK_BASE_URL',
+            ...args,
+          }),
+      };
+    case 'gemini':
+      return {
+        adapter: gemini,
+        call: (args) =>
+          gemini.step({
+            apiKey: env.providers.gemini.apiKey,
+            model: agent.model || env.providers.gemini.model,
+            ...args,
+          }),
+      };
+    case 'deepseek':
+      return {
+        adapter: openaiCompatible,
+        call: (args) =>
+          openaiCompatible.step({
+            apiKey: env.providers.deepseek.apiKey,
+            baseUrl: env.providers.deepseek.baseUrl,
+            model: agent.model || env.providers.deepseek.model,
+            providerLabel: 'DeepSeek',
+            apiKeyEnvName: 'DEEPSEEK_API_KEY',
+            baseUrlEnvName: 'DEEPSEEK_BASE_URL',
+            ...args,
+          }),
+      };
+    case 'cloudflare_workers':
+      return {
+        adapter: openaiCompatible,
+        call: (args) =>
+          openaiCompatible.step({
+            apiKey: env.providers.cloudflare_workers.apiKey,
+            baseUrl: env.providers.cloudflare_workers.baseUrl,
+            model: agent.model || env.providers.cloudflare_workers.model,
+            providerLabel: 'Cloudflare Workers AI',
+            apiKeyEnvName: 'CLOUDFLARE_API_TOKEN',
+            baseUrlEnvName: 'CLOUDFLARE_ACCOUNT_ID ou CLOUDFLARE_BASE_URL',
+            ...args,
+          }),
+      };
+    case 'openrouter':
+      return {
+        adapter: openaiCompatible,
+        call: (args) =>
+          openaiCompatible.step({
+            apiKey: env.providers.openrouter.apiKey,
+            baseUrl: env.providers.openrouter.baseUrl,
+            model: agent.model || env.providers.openrouter.model,
+            providerLabel: 'OpenRouter',
+            apiKeyEnvName: 'OPENROUTER_API_KEY',
+            baseUrlEnvName: 'OPENROUTER_BASE_URL',
+            extraHeaders: { 'X-Title': 'Agent Hub' },
             ...args,
           }),
       };
@@ -45,4 +80,4 @@ function resolveProvider(agent) {
   }
 }
 
-module.exports = { resolveProvider };
+module.exports = { resolveProvider, VALID_PROVIDERS };

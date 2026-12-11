@@ -53,17 +53,19 @@ export default function Projects() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Projetos</h3>
         {loading ? <p className="muted">Carregando...</p> : projects.length === 0 ? <p className="muted">Nenhum projeto ainda.</p> : (
-          <table>
-            <thead><tr><th>Nome</th><th>Descrição</th></tr></thead>
-            <tbody>
-              {projects.map((p) => (
-                <tr key={p.id}>
-                  <td><Link className="link" to={`/projects/${p.id}`}>{p.name}</Link></td>
-                  <td>{p.description}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="responsive-table">
+              <thead><tr><th>Nome</th><th>Descrição</th></tr></thead>
+              <tbody>
+                {projects.map((p) => (
+                  <tr key={p.id}>
+                    <td data-label="Nome"><Link className="link" to={`/projects/${p.id}`}>{p.name}</Link></td>
+                    <td data-label="Descrição">{p.description || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

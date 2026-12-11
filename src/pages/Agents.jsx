@@ -4,19 +4,21 @@ import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 
 const PROVIDERS = [
-  { value: 'anthropic', label: 'Claude (Anthropic)' },
+  { value: 'grok', label: 'Grok (xAI)' },
   { value: 'gemini', label: 'Gemini (Google)' },
   { value: 'deepseek', label: 'DeepSeek' },
-  { value: 'openai_compatible', label: 'Outro (compatível com OpenAI)' },
+  { value: 'cloudflare_workers', label: 'Cloudflare Workers AI' },
+  { value: 'openrouter', label: 'OpenRouter' },
 ];
 
 const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
 
 const DEFAULT_MODEL = {
-  anthropic: 'claude-sonnet-4-5-20250929',
+  grok: 'grok-3',
   gemini: 'gemini-2.5-pro',
   deepseek: 'deepseek-chat',
-  openai_compatible: '',
+  cloudflare_workers: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  openrouter: 'openrouter/auto',
 };
 
 export default function Agents() {
@@ -24,7 +26,7 @@ export default function Agents() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
-    name: '', provider: 'anthropic', model: DEFAULT_MODEL.anthropic, systemPrompt: '',
+    name: '', provider: 'grok', model: DEFAULT_MODEL.grok, systemPrompt: '',
     create: true, modify: true, delete: false, connectors: [],
   });
   const [saving, setSaving] = useState(false);
@@ -75,7 +77,7 @@ export default function Agents() {
         <div className="grid-2">
           <div className="col">
             <label>Nome</label>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="ex: claude-organizador" />
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="ex: grok-organizador" />
           </div>
           <div className="col">
             <label>Provedor</label>
@@ -116,20 +118,22 @@ export default function Agents() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Agentes cadastrados</h3>
         {loading ? <p className="muted">Carregando...</p> : agents.length === 0 ? <p className="muted">Nenhum agente ainda.</p> : (
-          <table>
-            <thead><tr><th>Nome</th><th>Provedor</th><th>Modelo</th><th>Ativo</th><th></th></tr></thead>
-            <tbody>
-              {agents.map((a) => (
-                <tr key={a.id}>
-                  <td><Link className="link" to={`/agents/${a.id}`}>{a.name}</Link></td>
-                  <td>{a.provider}</td>
-                  <td>{a.model}</td>
-                  <td>{a.is_active ? 'sim' : 'não'}</td>
-                  <td><button className="danger" onClick={() => handleDelete(a.id)}>Excluir</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="responsive-table">
+              <thead><tr><th>Nome</th><th>Provedor</th><th>Modelo</th><th>Ativo</th><th></th></tr></thead>
+              <tbody>
+                {agents.map((a) => (
+                  <tr key={a.id}>
+                    <td data-label="Nome"><Link className="link" to={`/agents/${a.id}`}>{a.name}</Link></td>
+                    <td data-label="Provedor">{a.provider}</td>
+                    <td data-label="Modelo">{a.model}</td>
+                    <td data-label="Ativo">{a.is_active ? 'sim' : 'não'}</td>
+                    <td className="td-actions"><button className="danger" onClick={() => handleDelete(a.id)}>Excluir</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

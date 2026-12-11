@@ -4,6 +4,20 @@ import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 
 const CONNECTORS = ['google_drive', 'github', 'device_bridge'];
+const PROVIDERS = [
+  { value: 'grok', label: 'Grok (xAI)' },
+  { value: 'gemini', label: 'Gemini (Google)' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'cloudflare_workers', label: 'Cloudflare Workers AI' },
+  { value: 'openrouter', label: 'OpenRouter' },
+];
+const DEFAULT_MODEL = {
+  grok: 'grok-3',
+  gemini: 'gemini-2.5-pro',
+  deepseek: 'deepseek-chat',
+  cloudflare_workers: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  openrouter: 'openrouter/auto',
+};
 
 export default function AgentDetail() {
   const { id } = useParams();
@@ -11,15 +25,31 @@ export default function AgentDetail() {
   const [allSkills, setAllSkills] = useState([]);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [provider, setProvider] = useState('grok');
+  const [model, setModel] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState('');
 
   async function load() {
     try {
       const [a, skills] = await Promise.all([api.agents.get(id), api.skills.list()]);
       setAgent(a);
+      setProvider(a.provider);
+      setModel(a.model);
+      setSystemPrompt(a.system_prompt || '');
       setAllSkills(skills);
     } catch (err) { setError(err); }
   }
   useEffect(() => { load(); }, [id]);
+
+  async function handleSaveConfig(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await api.agents.update(id, { provider, model, system_prompt: systemPrompt });
+      await load();
+    } catch (err) { setError(err); } finally { setSaving(false); }
+  }
 
   async function updatePermissions(patch) {
     setSaving(true);
@@ -53,6 +83,35 @@ export default function AgentDetail() {
       <p><Link className="link" to="/agents">← Agentes</Link></p>
       <h2>{agent.name}</h2>
       <ErrorBox error={error} />
+
+      <form className="card" onSubmit={handleSaveConfig}>
+        <h3 style={{ marginTop: 0 }}>Provedor e modelo</h3>
+        <div className="grid-2" style={{ marginBottom: 14 }}>
+          <div className="col">
+            <label>Provedor</label>
+            <select
+              value={provider}
+              onChange={(e) => {
+                const next = e.target.value;
+                setProvider(next);
+                setModel(DEFAULT_MODEL[next] || '');
+              }}
+              disabled={saving}
+            >
+              {PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </div>
+          <div className="col">
+            <label>Modelo</label>
+            <input value={model} onChange={(e) => setModel(e.target.value)} required disabled={saving} />
+          </div>
+        </div>
+        <div className="col" style={{ marginBottom: 14 }}>
+          <label>System prompt</label>
+          <textarea value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} disabled={saving} />
+        </div>
+        <button type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Salvar configuração'}</button>
+      </form>
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Permissões de arquivo</h3>

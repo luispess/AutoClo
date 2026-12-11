@@ -5,6 +5,13 @@ function required(name, fallback = undefined) {
   return v;
 }
 
+const cloudflareAccountId = required('CLOUDFLARE_ACCOUNT_ID');
+const cloudflareBaseUrl =
+  required('CLOUDFLARE_BASE_URL') ||
+  (cloudflareAccountId
+    ? `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/ai/v1`
+    : undefined);
+
 module.exports = {
   databaseUrl: required('DATABASE_URL'),
   hubApiToken: required('HUB_API_TOKEN'),
@@ -12,9 +19,10 @@ module.exports = {
   deviceBridgeToken: required('DEVICE_BRIDGE_TOKEN'),
 
   providers: {
-    anthropic: {
-      apiKey: required('ANTHROPIC_API_KEY'),
-      model: required('ANTHROPIC_MODEL', 'claude-sonnet-4-5-20250929'),
+    grok: {
+      apiKey: required('GROK_API_KEY'),
+      baseUrl: required('GROK_BASE_URL', 'https://api.x.ai/v1'),
+      model: required('GROK_MODEL', 'grok-3'),
     },
     gemini: {
       apiKey: required('GEMINI_API_KEY'),
@@ -22,12 +30,19 @@ module.exports = {
     },
     deepseek: {
       apiKey: required('DEEPSEEK_API_KEY'),
+      baseUrl: required('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
       model: required('DEEPSEEK_MODEL', 'deepseek-chat'),
     },
-    openai_compatible: {
-      apiKey: required('OPENAI_COMPAT_API_KEY'),
-      baseUrl: required('OPENAI_COMPAT_BASE_URL'),
-      model: required('OPENAI_COMPAT_MODEL'),
+    cloudflare_workers: {
+      apiKey: required('CLOUDFLARE_API_TOKEN'),
+      accountId: cloudflareAccountId,
+      baseUrl: cloudflareBaseUrl,
+      model: required('CLOUDFLARE_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+    },
+    openrouter: {
+      apiKey: required('OPENROUTER_API_KEY'),
+      baseUrl: required('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+      model: required('OPENROUTER_MODEL', 'openrouter/auto'),
     },
   },
 
