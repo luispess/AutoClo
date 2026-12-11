@@ -268,7 +268,7 @@ export default function Devices() {
           <code>WRITE_EXTERNAL_STORAGE</code> e <code>MANAGE_EXTERNAL_STORAGE</code> para ler, criar, modificar e excluir pastas no aparelho.
         </p>
 
-        {!nativeAndroid && apkStatus?.available && (
+        {apkStatus?.available && (
           <div style={{ marginBottom: 14 }}>
             <a
               href={`${baseUrl}${apkStatus.downloadPath}`}
