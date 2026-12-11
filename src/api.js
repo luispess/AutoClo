@@ -2,12 +2,19 @@
 // no localStorage do navegador (configurados na tela de Conexão) — nada
 // disso passa por nenhum servidor além do próprio backend que você hospedou.
 
+import { Capacitor } from '@capacitor/core';
 import { getGoogleDriveAccessToken } from './auth/googleDriveAuth.js';
 
 const STORAGE_KEY = 'agent-hub:connection';
 
+function getDefaultHubUrl() {
+  if (typeof window === 'undefined') return '';
+  if (Capacitor.isNativePlatform()) return 'https://autoclo.vercel.app';
+  return window.location.origin;
+}
+
 export function getConnection() {
-  const defaultUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const defaultUrl = getDefaultHubUrl();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : { hubUrl: defaultUrl, token: '' };
@@ -31,13 +38,15 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, skipAuth = false, withGoogleToken = false } = {}) {
+async function request(path, { method = 'GET', body, skipAuth = false, withGoogleToken = false, customToken = '' } = {}) {
   const { hubUrl, token } = getConnection();
-  const baseUrl = (hubUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
+  const baseUrl = (hubUrl || getDefaultHubUrl()).replace(/\/$/, '');
   if (!baseUrl) throw new ApiError('Configure a URL do backend na tela de Conexão.', 0);
 
   const headers = { 'content-type': 'application/json' };
-  if (!skipAuth && token) {
+  if (customToken) {
+    headers.Authorization = `Bearer ${customToken}`;
+  } else if (!skipAuth && token) {
     headers.Authorization = `Bearer ${token}`;
   }
   if (withGoogleToken) {
@@ -118,6 +127,18 @@ export const api = {
 
   deviceJobs: {
     list: () => request('/api/device-jobs'),
+    claimNext: (deviceName, deviceToken) =>
+      request(`/api/device/jobs/next?device=${encodeURIComponent(deviceName)}`, {
+        skipAuth: true,
+        customToken: deviceToken,
+      }),
+    submitResult: (jobId, success, result, deviceToken) =>
+      request(`/api/device/jobs/${encodeURIComponent(jobId)}/result`, {
+        method: 'POST',
+        body: { success, result },
+        skipAuth: true,
+        customToken: deviceToken,
+      }),
   },
 
   storage: {
