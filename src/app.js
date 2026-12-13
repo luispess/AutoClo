@@ -16,13 +16,17 @@ const tasksRoutes = require('./routes/tasks');
 const runsRoutes = require('./routes/runs');
 const connectorsRoutes = require('./routes/connectors');
 const githubAuthRoutes = require('./routes/githubAuth');
+const sessionRoutes = require('./routes/session');
+const healthRoutes = require('./routes/health');
+const cronRoutes = require('./routes/cron');
 const { router: webhooksRoutes } = require('./routes/webhooks');
 const storageRoutes = require('./routes/storage');
 const driveRoutes = require('./routes/drive');
-const androidRoutes = require('./routes/android');
+const { router: androidRoutes } = require('./routes/android');
 
 function createApp() {
   const app = express();
+  app.disable('x-powered-by');
 
   // Confia no proxy reverso (Nginx / Vercel) para cookies Secure com SameSite=None.
   app.set('trust proxy', 1);
@@ -52,10 +56,15 @@ function createApp() {
   );
   app.use(cookieParser());
 
-  app.get('/api/health', (req, res) => res.json({ ok: true, service: 'agent-hub-backend' }));
+  // Health público mínimo + diagnóstico autenticado em /api/health/deep.
+  app.use('/api/health', healthRoutes);
 
-  // OAuth / Callback do GitHub (/api/auth/github/url, /api/auth/callback/github, /api/auth/github/status, /api/auth/github/logout)
+  // Sessão do painel (cookie httpOnly) e OAuth do GitHub.
+  app.use('/api/auth', sessionRoutes);
   app.use('/api/auth', githubAuthRoutes);
+
+  // Worker acionado por cron externo (CRON_SECRET).
+  app.use('/api/cron', cronRoutes);
 
   // Webhooks do GitHub (/api/webhooks/github e /api/webhooks/github/events)
   app.use('/api/webhooks', webhooksRoutes);

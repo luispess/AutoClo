@@ -69,8 +69,9 @@ router.post('/github', async (req, res, next) => {
   try {
     const secret = process.env['GITHUB_WEBHOOK_SECRET'];
     if (!secret) {
-      return res.status(500).json({
-        error: 'GITHUB_WEBHOOK_SECRET não configurado no servidor.',
+      return res.status(503).json({
+        error:
+          'GITHUB_WEBHOOK_SECRET não configurado no servidor. Configure o segredo no GitHub App e nas variáveis de ambiente para ativar os webhooks.',
       });
     }
 

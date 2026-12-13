@@ -1,0 +1,36 @@
+name: advance-runs
+
+# A Vercel não mantém processo em segundo plano. Este cron externo chama
+# o endpoint autenticado /api/cron/advance para que execuções 'running'
+# continuem mesmo com o painel fechado.
+#
+# Configure no repositório:
+#   - secret CRON_SECRET (o mesmo valor da env var na Vercel)
+#   - variable APP_URL (opcional; padrão https://autoclo.vercel.app)
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: advance-runs
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Avançar execuções pendentes
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://autoclo.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET não configurado; nada a fazer."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "$APP_URL/api/cron/advance?limit=2&steps=1" \
+            -H "Authorization: Bearer $CRON_SECRET"

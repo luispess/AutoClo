@@ -1,20 +1,23 @@
-const crypto = require('node:crypto');
 const express = require('express');
 const {
   CALLBACK_PATH,
   PRODUCTION_APP_URL,
   SESSION_COOKIE_NAME,
+  SESSION_TTL_MS,
   STATE_COOKIE_NAME,
+  STATE_TTL_MS,
   consumeOAuthState,
   createOAuthState,
-  deleteSession,
+  deleteOAuthSession,
   getAppUrl,
+  getOAuthSession,
   getRedirectUri,
-  getSession,
   isAllowedRequestOrigin,
   renderOAuthCallbackHtml,
-  saveSession,
+  saveOAuthSession,
 } = require('../auth/githubOAuth');
+const { cookieOptions } = require('../auth/cookies');
+const { requireHubToken } = require('../middleware/auth');
 
 const GITHUB_AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
@@ -22,22 +25,8 @@ const GITHUB_USER_URL = 'https://api.github.com/user';
 
 const router = express.Router();
 
-const BASE_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: true,
-  sameSite: 'none',
-  path: '/',
-};
-
-const STATE_COOKIE_BASE = {
-  httpOnly: true,
-  secure: true,
-  sameSite: 'none',
-  path: CALLBACK_PATH,
-};
-
 // 1. Gera a URL oficial do GitHub OAuth e grava cookie de nonce vinculado ao navegador.
-router.get('/github/url', (_req, res) => {
+router.get('/github/url', requireHubToken, async (req, res) => {
   const clientId = process.env['GITHUB_CLIENT_ID'];
   if (!clientId) {
     return res.status(500).json({
@@ -45,10 +34,17 @@ router.get('/github/url', (_req, res) => {
     });
   }
 
-  const { state, nonce } = createOAuthState();
+  let state;
+  let nonce;
+  try {
+    ({ state, nonce } = await createOAuthState({ ttlMs: STATE_TTL_MS }));
+  } catch (err) {
+    return res.status(500).json({
+      error: `Não foi possível iniciar o OAuth do GitHub: ${err.message}`,
+    });
+  }
   res.cookie(STATE_COOKIE_NAME, nonce, {
-    ...STATE_COOKIE_BASE,
-    maxAge: 10 * 60 * 1000,
+    ...cookieOptions(req, { maxAge: STATE_TTL_MS, path: CALLBACK_PATH }),
   });
 
   const params = new URLSearchParams({
@@ -77,7 +73,7 @@ router.get(['/callback/github', '/callback/github/'], async (req, res) => {
       : undefined;
   const stateNonce = req.cookies?.[STATE_COOKIE_NAME];
 
-  res.clearCookie(STATE_COOKIE_NAME, STATE_COOKIE_BASE);
+  res.clearCookie(STATE_COOKIE_NAME, cookieOptions(req, { path: CALLBACK_PATH }));
 
   if (error) {
     return res
@@ -94,7 +90,14 @@ router.get(['/callback/github', '/callback/github/'], async (req, res) => {
       .send(renderOAuthCallbackHtml(true, { installationId }));
   }
 
-  if (!code || !consumeOAuthState(state, stateNonce)) {
+  let stateValid = false;
+  try {
+    stateValid = await consumeOAuthState(state, stateNonce);
+  } catch (err) {
+    console.error('GitHub OAuth state error:', err);
+  }
+
+  if (!code || !stateValid) {
     return res
       .status(400)
       .type('html')
@@ -160,12 +163,15 @@ router.get(['/callback/github', '/callback/github/'], async (req, res) => {
       // Perfil é informativo; não falha autenticação se falhar
     }
 
-    const sessionId = crypto.randomBytes(32).toString('hex');
-    saveSession(sessionId, { accessToken: tokenData.access_token, user });
+    const { id: sessionId } = await saveOAuthSession({
+      accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token,
+      user,
+      ttlMs: SESSION_TTL_MS,
+    });
 
     res.cookie(SESSION_COOKIE_NAME, sessionId, {
-      ...BASE_COOKIE_OPTIONS,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      ...cookieOptions(req, { maxAge: SESSION_TTL_MS }),
     });
 
     return res.status(200).type('html').send(renderOAuthCallbackHtml(true, { login: user?.login }));
@@ -179,38 +185,46 @@ router.get(['/callback/github', '/callback/github/'], async (req, res) => {
 });
 
 // 3. Status atual da conexão GitHub + URLs oficiais para configurar no GitHub App.
-router.get('/github/status', (req, res) => {
-  const sid = req.cookies?.[SESSION_COOKIE_NAME];
-  const session = getSession(sid);
-  const currentAppUrl = getAppUrl();
+router.get('/github/status', requireHubToken, async (req, res, next) => {
+  try {
+    const sid = req.cookies?.[SESSION_COOKIE_NAME];
+    const session = await getOAuthSession(sid);
+    const currentAppUrl = getAppUrl();
 
-  res.json({
-    connected: Boolean(session),
-    user: session ? session.user : null,
-    urls: {
-      callbackUrl: `${currentAppUrl}${CALLBACK_PATH}`,
-      webhookUrl: `${currentAppUrl}/api/webhooks/github`,
-      productionCallbackUrl: `${PRODUCTION_APP_URL}${CALLBACK_PATH}`,
-      productionWebhookUrl: `${PRODUCTION_APP_URL}/api/webhooks/github`,
-    },
-    configured: {
-      clientId: Boolean(process.env['GITHUB_CLIENT_ID']),
-      clientSecret: Boolean(process.env['GITHUB_CLIENT_SECRET']),
-      webhookSecret: Boolean(process.env['GITHUB_WEBHOOK_SECRET']),
-      personalToken: Boolean(process.env['GITHUB_TOKEN']),
-    },
-  });
+    res.json({
+      connected: Boolean(session),
+      user: session ? session.user : null,
+      urls: {
+        callbackUrl: `${currentAppUrl}${CALLBACK_PATH}`,
+        webhookUrl: `${currentAppUrl}/api/webhooks/github`,
+        productionCallbackUrl: `${PRODUCTION_APP_URL}${CALLBACK_PATH}`,
+        productionWebhookUrl: `${PRODUCTION_APP_URL}/api/webhooks/github`,
+      },
+      configured: {
+        clientId: Boolean(process.env['GITHUB_CLIENT_ID']),
+        clientSecret: Boolean(process.env['GITHUB_CLIENT_SECRET']),
+        webhookSecret: Boolean(process.env['GITHUB_WEBHOOK_SECRET']),
+        personalToken: Boolean(process.env['GITHUB_TOKEN']),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // 4. Logout com validação estrita de Origin (proteção CSRF para SameSite=None).
-router.post('/github/logout', (req, res) => {
+router.post('/github/logout', requireHubToken, async (req, res, next) => {
   if (!isAllowedRequestOrigin(req.headers.origin)) {
     return res.status(403).json({ error: 'Origem não permitida.' });
   }
-  const sid = req.cookies?.[SESSION_COOKIE_NAME];
-  deleteSession(sid);
-  res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
-  res.json({ ok: true });
+  try {
+    const sid = req.cookies?.[SESSION_COOKIE_NAME];
+    await deleteOAuthSession(sid);
+    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions(req));
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const path = require('path');
 const dotenv = require('dotenv');
 
@@ -22,15 +21,16 @@ const r2Endpoint =
   required('R2_ENDPOINT') ||
   (r2AccountId ? `https://${r2AccountId}.r2.cloudflarestorage.com` : undefined);
 
-const runtimeJwtSecret = required('JWT_SECRET') || crypto.randomBytes(32).toString('hex');
-
 module.exports = {
   appUrl: required('APP_URL'),
   databaseUrl: required('DATABASE_URL'),
   databaseUrlUnpooled: required('DATABASE_URL_UNPOOLED'),
   hubApiToken: required('HUB_API_TOKEN'),
-  jwtSecret: runtimeJwtSecret,
+  jwtSecret: required('JWT_SECRET'),
+  tokenEncryptionKey: required('TOKEN_ENCRYPTION_KEY'),
   deviceBridgeToken: required('DEVICE_BRIDGE_TOKEN'),
+  cronSecret: required('CRON_SECRET'),
+  androidApkUrl: required('ANDROID_APK_URL'),
 
   providers: {
     grok: {
@@ -85,5 +85,5 @@ module.exports = {
   // quantos passos (chamadas ao modelo) o motor dá por requisição HTTP antes
   // de pausar e devolver controle — importante por causa do limite de tempo
   // de execução das funções serverless da Vercel.
-  maxStepsPerRequest: Number(required('MAX_STEPS_PER_REQUEST', 6)),
+  maxStepsPerRequest: Number(required('MAX_STEPS_PER_REQUEST', 3)),
 };

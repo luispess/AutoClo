@@ -1084,6 +1084,7 @@ button.tail:hover {
 .st-waiting_input, .st-claimed { color: var(--amber); border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .07); }
 .st-done { color: #37e592; border-color: rgba(52, 211, 153, .55); background: rgba(52, 211, 153, .08); }
 .st-failed { color: var(--red); border-color: rgba(255, 107, 122, .5); background: rgba(255, 80, 100, .07); }
+.st-cancelled { color: var(--mute); border-color: rgba(154, 161, 177, .4); background: rgba(154, 161, 177, .06); }
 .st-cancelled { color: #aab2d6; border-color: rgba(160, 170, 255, .28); background: rgba(160, 170, 255, .06); }
 
 /* ---------- terminal / log ---------- */
