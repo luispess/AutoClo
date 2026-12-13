@@ -33,27 +33,55 @@ test('workflow do GitHub Actions e mobileFilesystem existem e validam traversal'
   assert.equal(mobileFsSrc.includes("s === '..'"), true);
 });
 
-test('endpoint /api/android/apk entrega o APK compilado com content-type válido', async () => {
+async function withServer(fn) {
   const app = createApp();
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
-  const base = `http://127.0.0.1:${port}`;
-
   try {
-    const stRes = await fetch(`${base}/api/android/apk/status`);
-    assert.equal(stRes.status, 200);
-    const st = await stRes.json();
-    assert.equal(st.available, true);
-    assert.ok(st.size > 1000000);
-
-    const apkRes = await fetch(`${base}/api/android/apk`);
-    assert.equal(apkRes.status, 200);
-    assert.equal(apkRes.headers.get('content-type'), 'application/vnd.android.package-archive');
-    const buf = Buffer.from(await apkRes.arrayBuffer());
-    assert.equal(buf[0], 0x50); // 'P'
-    assert.equal(buf[1], 0x4b); // 'K'
+    return await fn(`http://127.0.0.1:${port}`);
   } finally {
     server.close();
+  }
+}
+
+test('APK publicado em URL estável é anunciado e redirecionado', async () => {
+  const prev = process.env.ANDROID_APK_URL;
+  process.env.ANDROID_APK_URL = 'https://github.com/luispess/AutoClo/releases/download/android/app-debug.apk';
+  try {
+    await withServer(async (base) => {
+      const stRes = await fetch(`${base}/api/android/apk/status`);
+      assert.equal(stRes.status, 200);
+      const st = await stRes.json();
+      assert.equal(st.available, true);
+      assert.equal(st.source, 'external');
+      assert.equal(st.downloadPath, '/api/android/apk');
+
+      const apkRes = await fetch(`${base}/api/android/apk`, { redirect: 'manual' });
+      assert.equal(apkRes.status, 302);
+      assert.equal(apkRes.headers.get('location'), process.env.ANDROID_APK_URL);
+    });
+  } finally {
+    if (prev === undefined) delete process.env.ANDROID_APK_URL;
+    else process.env.ANDROID_APK_URL = prev;
+  }
+});
+
+test('sem APK local nem ANDROID_APK_URL, status é unavailable (sem 500)', async () => {
+  const prev = process.env.ANDROID_APK_URL;
+  delete process.env.ANDROID_APK_URL;
+  try {
+    await withServer(async (base) => {
+      const stRes = await fetch(`${base}/api/android/apk/status`);
+      assert.equal(stRes.status, 200);
+      const st = await stRes.json();
+      assert.equal(st.available, false);
+      assert.ok(st.hint);
+
+      const apkRes = await fetch(`${base}/api/android/apk`);
+      assert.equal(apkRes.status, 404);
+    });
+  } finally {
+    if (prev !== undefined) process.env.ANDROID_APK_URL = prev;
   }
 });

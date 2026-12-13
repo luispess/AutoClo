@@ -53,6 +53,7 @@ export default function TaskDetail() {
   const [task, setTask] = useState(null);
   const [agents, setAgents] = useState([]);
   const [run, setRun] = useState(null);
+  const [runs, setRuns] = useState([]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
@@ -62,9 +63,24 @@ export default function TaskDetail() {
 
   const load = useCallback(async () => {
     try {
-      const [t, a] = await Promise.all([api.tasks.get(id), api.agents.list()]);
+      const [t, a, history] = await Promise.all([
+        api.tasks.get(id),
+        api.agents.list(),
+        api.runs.list(id),
+      ]);
       setTask(t);
       setAgents(a);
+      setRuns(Array.isArray(history) ? history : []);
+
+      // Hidrata a execução mais recente do servidor: recarregar a página
+      // não perde mais o andamento nem o histórico.
+      const latest = Array.isArray(history) ? history[0] : null;
+      if (latest) {
+        const full = await api.runs.get(latest.id);
+        setRun(full);
+      } else {
+        setRun(null);
+      }
     } catch (err) {
       setError(err);
     }
@@ -139,6 +155,30 @@ export default function TaskDetail() {
       setError(err);
     } finally {
       setAutoRunning(false);
+      setBusy(false);
+    }
+  }
+
+  async function handleOpenRun(runId) {
+    try {
+      const full = await api.runs.get(runId);
+      setRun(full);
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleCancel() {
+    if (!run) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.runs.cancel(run.id);
+      setRun(r);
+      await load();
+    } catch (err) {
+      setError(err);
+    } finally {
       setBusy(false);
     }
   }
@@ -297,8 +337,27 @@ export default function TaskDetail() {
                         <Icon name="play" size="xs" />
                         Rodar tudo
                       </button>
+                      <button
+                        type="button"
+                        className="btn danger sm"
+                        onClick={handleCancel}
+                        disabled={busy}
+                      >
+                        <Icon name="stop" size="xs" />
+                        Cancelar
+                      </button>
                     </>
                   )
+                ) : run.status === 'waiting_input' ? (
+                  <button
+                    type="button"
+                    className="btn danger sm"
+                    onClick={handleCancel}
+                    disabled={busy}
+                  >
+                    <Icon name="stop" size="xs" />
+                    Cancelar
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -330,6 +389,33 @@ export default function TaskDetail() {
             <div className="log">
               {run.messages.map((m, i) => (
                 <MessageBlock key={i} message={m} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {runs.length > 0 && (
+          <div className="mt">
+            <h4 className="h-label">Histórico de execuções</h4>
+            <div className="events">
+              {runs.map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  className="ev"
+                  onClick={() => handleOpenRun(r.id)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    background: r.id === run?.id ? 'rgba(34, 211, 238, .06)' : 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <StatusBadge status={r.status} />
+                  <code>{new Date(r.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</code>
+                  <span>{r.step_count} passo(s)</span>
+                  <span>{r.result?.summary ? String(r.result.summary).slice(0, 60) : r.error || '—'}</span>
+                </button>
               ))}
             </div>
           </div>

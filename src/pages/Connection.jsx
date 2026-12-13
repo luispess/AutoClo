@@ -71,7 +71,7 @@ function CopyField({ label, value }) {
 }
 
 export default function Connection() {
-  const { connection, update, reset, connStatus, setConnStatus } = useConnection();
+  const { connection, update, reset, login, authStatus, verifyAuth } = useConnection();
   const [hubUrl, setHubUrl] = useState(
     connection.hubUrl || (typeof window !== 'undefined' ? window.location.origin : '')
   );
@@ -131,8 +131,14 @@ export default function Connection() {
 
   const loadInfraStatus = useCallback(async () => {
     try {
-      const st = await api.storage.status();
-      setInfraStatus(st);
+      // Diagnóstico autenticado: distingue "não configurado" de "sem
+      // sessão". O endpoint devolve 200 mesmo quando há avisos.
+      const deep = await api.healthDeep();
+      setInfraStatus({
+        db: deep?.checks?.database,
+        r2: deep?.checks?.storage,
+        deep,
+      });
     } catch {
       setInfraStatus(null);
     }
@@ -163,10 +169,12 @@ export default function Connection() {
   }, []);
 
   useEffect(() => {
-    loadGithub();
-    loadWebhookEvents();
-    loadInfraStatus();
-    loadAgents();
+    if (authStatus === 'ok') {
+      loadGithub();
+      loadWebhookEvents();
+      loadInfraStatus();
+      loadAgents();
+    }
     const unsubDrive = initGoogleDriveAuth(
       (signedUser) => {
         setDriveUser(signedUser);
@@ -177,7 +185,7 @@ export default function Connection() {
       }
     );
     return () => unsubDrive();
-  }, [loadGithub, loadWebhookEvents, loadInfraStatus, loadAgents]);
+  }, [authStatus, loadGithub, loadWebhookEvents, loadInfraStatus, loadAgents]);
 
   useEffect(() => {
     function handleMessage(event) {
@@ -210,17 +218,20 @@ export default function Connection() {
     setTesting(true);
     setError(null);
     setStatus(null);
-    setConnStatus('testing');
-    update({ hubUrl, token });
     try {
-      await api.health();
-      await api.agents.list();
+      update({ hubUrl });
+      const typedToken = token.trim();
+      if (typedToken) {
+        await login(typedToken);
+        setToken('');
+      } else if (!(await verifyAuth())) {
+        throw new Error('Informe o HUB_API_TOKEN para iniciar a sessão neste navegador.');
+      }
+      await loadInfraStatus();
       setStatus('ok');
-      setConnStatus('ok');
-      await Promise.all([loadGithub(), loadWebhookEvents(), loadInfraStatus(), loadAgents()]);
+      await Promise.all([loadGithub(), loadWebhookEvents(), loadAgents()]);
     } catch (err) {
       setStatus('err');
-      setConnStatus('err');
       setError(err);
     } finally {
       setTesting(false);
@@ -372,11 +383,13 @@ export default function Connection() {
           </h2>
           <p>Controle total de agentes e conectores</p>
           <span className="tag" id="hero-tag">
-            {connStatus === 'err'
+            {authStatus === 'err'
               ? 'SEM CONEXÃO'
-              : connStatus === 'testing'
+              : authStatus === 'checking'
                 ? 'CONECTANDO...'
-                : 'SISTEMA PRONTO · ATIVO'}
+                : authStatus === 'auth'
+                  ? 'SEM SESSÃO'
+                  : 'SISTEMA PRONTO · ATIVO'}
           </span>
         </div>
       </div>
@@ -388,7 +401,8 @@ export default function Connection() {
           Conexão com o backend
         </h3>
         <p className="sub">
-          Informe a URL do seu backend e o <code>HUB_API_TOKEN</code> definido no .env. Fica salvo só neste navegador.
+          Informe a URL do seu backend e o <code>HUB_API_TOKEN</code> definido no .env. O token vira uma
+          sessão em cookie <code>httpOnly</code> por 7 dias e <b>não fica salvo</b> no navegador.
         </p>
         <form className="g2" onSubmit={handleTest} autoComplete="off" noValidate>
           <div className="field">
@@ -419,7 +433,7 @@ export default function Connection() {
                 type={showToken ? 'text' : 'password'}
                 spellCheck={false}
                 autoCapitalize="off"
-                placeholder="••••••••••••••••••••••••••••"
+                placeholder={authStatus === 'ok' ? 'sessão ativa — preencha só para renovar' : '••••••••••••••••••••••••••••'}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
@@ -457,7 +471,7 @@ export default function Connection() {
           <div className="status" role="status" aria-live="polite">
             <span>
               <Icon name="check" size="sm" />
-              Conectado com sucesso.
+              Sessão iniciada com sucesso.
             </span>
           </div>
         )}
@@ -478,24 +492,83 @@ export default function Connection() {
         <div className="badges">
           <span
             className={`badge ${
-              infraStatus?.db?.provider === 'neon' && infraStatus?.db?.connected
-                ? 'g'
-                : infraStatus?.db?.configured
-                  ? 'r'
-                  : 'a'
+              !infraStatus
+                ? 'm'
+                : infraStatus.db?.provider === 'neon' && infraStatus.db?.connected
+                  ? 'g'
+                  : infraStatus.db?.provider === 'neon'
+                    ? 'r'
+                    : 'a'
             }`}
           >
             DB:{' '}
-            {infraStatus?.db?.provider === 'neon'
-              ? infraStatus.db.connected
-                ? 'Neon conectado'
-                : 'Neon com erro'
-              : 'Memória (configure DATABASE_URL)'}
+            {!infraStatus
+              ? 'entre para ver'
+              : infraStatus.db?.provider === 'neon'
+                ? infraStatus.db.connected
+                  ? 'Neon conectado'
+                  : 'Neon com erro'
+                : 'Memória (não persistente)'}
           </span>
-          <span className={`badge ${infraStatus?.r2?.configured ? 'c' : 'm'}`}>
-            R2: {infraStatus?.r2?.configured ? `Bucket ${infraStatus.r2.bucket}` : 'Não configurado'}
+          <span className={`badge ${!infraStatus ? 'm' : infraStatus.r2?.configured ? 'c' : 'm'}`}>
+            R2:{' '}
+            {!infraStatus
+              ? 'entre para ver'
+              : infraStatus.r2?.configured
+                ? `Bucket ${infraStatus.r2.bucket}`
+                : 'Não configurado'}
+          </span>
+          <span
+            className={`badge ${
+              !infraStatus
+                ? 'm'
+                : infraStatus.deep?.checks?.github?.connectorReady
+                  ? 'g'
+                  : 'a'
+            }`}
+          >
+            GitHub:{' '}
+            {!infraStatus
+              ? 'entre para ver'
+              : infraStatus.deep?.checks?.github?.connectorReady
+                ? infraStatus.deep.checks.github.webhookSecret
+                  ? 'OAuth + webhook'
+                  : 'OAuth (sem webhook)'
+                : 'sem credencial'}
+          </span>
+          <span
+            className={`badge ${
+              !infraStatus ? 'm' : infraStatus.deep?.checks?.android?.available ? 'c' : 'a'
+            }`}
+          >
+            APK:{' '}
+            {!infraStatus
+              ? 'entre para ver'
+              : infraStatus.deep?.checks?.android?.available
+                ? 'disponível'
+                : 'não publicado'}
           </span>
         </div>
+        {infraStatus?.deep?.errors?.length > 0 && (
+          <div className="msg err" style={{ marginTop: 12 }}>
+            <div className="who">Bloqueadores</div>
+            {infraStatus.deep.errors.map((e, i) => (
+              <p key={i}>{e}</p>
+            ))}
+          </div>
+        )}
+        {infraStatus?.deep?.warnings?.length > 0 && (
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--mute)', fontSize: 13 }}>
+              {infraStatus.deep.warnings.length} aviso(s) de configuração
+            </summary>
+            <ul style={{ margin: '8px 0 0 18px', color: 'var(--mute)', fontSize: 13 }}>
+              {infraStatus.deep.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       {/* Google Drive (OAuth) */}

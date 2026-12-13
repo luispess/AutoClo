@@ -13,6 +13,9 @@ const store = {
   audit_log: [],
   device_jobs: [],
   webhook_events: [],
+  run_actions: [],
+  oauth_states: [],
+  oauth_sessions: [],
 };
 
 let auditSeq = 1;
@@ -323,6 +326,11 @@ async function mockQuery(text, params = []) {
       step_count: 0,
       result: null,
       error: null,
+      pending_tool_calls: null,
+      pending_results: null,
+      lease_expires_at: null,
+      locked_by: null,
+      cancel_requested: false,
       created_at: now,
       updated_at: now,
     };
@@ -335,15 +343,235 @@ async function mockQuery(text, params = []) {
     return { rows: row ? [clone(row)] : [] };
   }
 
-  if (upper.startsWith('UPDATE RUNS SET MESSAGES = $2')) {
-    const [id, messagesRaw, stepCount, status, resultRaw, error] = params;
+  if (upper.startsWith('SELECT CANCEL_REQUESTED FROM RUNS WHERE ID = $1')) {
+    const row = store.runs.find((r) => r.id === params[0]);
+    return { rows: row ? [{ cancel_requested: Boolean(row.cancel_requested) }] : [] };
+  }
+
+  if (upper.startsWith("SELECT * FROM RUNS WHERE TASK_ID = $1 AND STATUS = 'RUNNING'")) {
+    const rows = store.runs
+      .filter((r) => r.task_id === params[0] && r.status === 'running')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 1);
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper.startsWith('SELECT * FROM RUNS WHERE TASK_ID = $1 ORDER BY CREATED_AT DESC')) {
+    const limit = Number(params[1]) || 50;
+    const rows = store.runs
+      .filter((r) => r.task_id === params[0])
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit);
+    return { rows: rows.map(clone) };
+  }
+
+  if (upper.startsWith('SELECT ID, TASK_ID, AGENT_ID, STATUS, STEP_COUNT') && upper.includes('WHERE TASK_ID = $1')) {
+    const limit = Number(params[1]) || 50;
+    const rows = store.runs
+      .filter((r) => r.task_id === params[0])
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit)
+      .map((r) => ({
+        id: r.id,
+        task_id: r.task_id,
+        agent_id: r.agent_id,
+        status: r.status,
+        step_count: r.step_count,
+        result: r.result,
+        error: r.error,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
+      }));
+    return { rows };
+  }
+
+  if (upper.startsWith('SELECT ID, TASK_ID, AGENT_ID, STATUS, STEP_COUNT')) {
+    const limit = params[0] ? Number(params[0]) : 50;
+    const rows = [...store.runs]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit)
+      .map((r) => ({
+        id: r.id,
+        task_id: r.task_id,
+        agent_id: r.agent_id,
+        status: r.status,
+        step_count: r.step_count,
+        result: r.result,
+        error: r.error,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
+      }));
+    return { rows };
+  }
+
+  if (upper.startsWith("SELECT ID FROM RUNS WHERE STATUS = 'RUNNING'")) {
+    const now = Date.now();
+    const limit = Number(params[0]) || 3;
+    const rows = store.runs
+      .filter(
+        (r) =>
+          r.status === 'running' &&
+          (!r.lease_expires_at || new Date(r.lease_expires_at).getTime() < now)
+      )
+      .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))
+      .slice(0, limit)
+      .map((r) => ({ id: r.id }));
+    return { rows };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET LOCKED_BY = $2')) {
+    const [id, worker, seconds] = params;
+    const row = store.runs.find((r) => r.id === id);
+    const now = Date.now();
+    if (!row || row.status !== 'running') return { rows: [] };
+    if (row.lease_expires_at && new Date(row.lease_expires_at).getTime() > now) return { rows: [] };
+    row.locked_by = worker;
+    row.lease_expires_at = new Date(now + Number(seconds) * 1000).toISOString();
+    row.updated_at = new Date(now).toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith("UPDATE RUNS SET LEASE_EXPIRES_AT = NOW() +")) {
+    const [id, seconds] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
+    row.lease_expires_at = new Date(Date.now() + Number(seconds) * 1000).toISOString();
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET LEASE_EXPIRES_AT = NULL')) {
+    const row = store.runs.find((r) => r.id === params[0]);
+    if (!row) return { rows: [] };
+    row.lease_expires_at = null;
+    row.locked_by = null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET CANCEL_REQUESTED = TRUE')) {
+    const row = store.runs.find((r) => r.id === params[0]);
+    if (!row) return { rows: [] };
+    row.cancel_requested = true;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET MESSAGES = $2, STATUS = $3')) {
+    const [id, messagesRaw, status, resultRaw] = params;
     const row = store.runs.find((r) => r.id === id);
     if (!row) return { rows: [] };
     row.messages = parseJson(messagesRaw, row.messages);
-    row.step_count = stepCount;
+    row.status = status;
+    row.result = resultRaw ? parseJson(resultRaw, null) : null;
+    row.step_count += 1;
+    row.pending_tool_calls = null;
+    row.pending_results = null;
+    row.lease_expires_at = null;
+    row.locked_by = null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET MESSAGES = $2, PENDING_TOOL_CALLS = $3')) {
+    const [id, messagesRaw, callsRaw, seconds] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
+    row.messages = parseJson(messagesRaw, row.messages);
+    row.pending_tool_calls = parseJson(callsRaw, null);
+    row.pending_results = [];
+    row.step_count += 1;
+    row.lease_expires_at = new Date(Date.now() + Number(seconds || 90) * 1000).toISOString();
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET MESSAGES = $2, PENDING_TOOL_CALLS = NULL')) {
+    const [id, messagesRaw, seconds] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
+    row.messages = parseJson(messagesRaw, row.messages);
+    row.pending_tool_calls = null;
+    row.pending_results = null;
+    row.lease_expires_at = new Date(Date.now() + Number(seconds || 90) * 1000).toISOString();
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET PENDING_RESULTS = $2')) {
+    const [id, resultsRaw] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
+    row.pending_results = parseJson(resultsRaw, []);
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith('UPDATE RUNS SET STATUS = $2, RESULT = $3, ERROR = $4')) {
+    const [id, status, resultRaw, error] = params;
+    const row = store.runs.find((r) => r.id === id);
+    if (!row) return { rows: [] };
     row.status = status;
     row.result = resultRaw ? parseJson(resultRaw, null) : null;
     row.error = error || null;
+    row.pending_tool_calls = null;
+    row.pending_results = null;
+    row.lease_expires_at = null;
+    row.locked_by = null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  if (upper.startsWith("UPDATE RUNS SET STATUS = 'CANCELLED'")) {
+    const row = store.runs.find((r) => r.id === params[0]);
+    if (!row) return { rows: [] };
+    row.status = 'cancelled';
+    row.cancel_requested = true;
+    row.lease_expires_at = null;
+    row.locked_by = null;
+    row.updated_at = new Date().toISOString();
+    return { rows: [clone(row)] };
+  }
+
+  // --- RUN_ACTIONS (idempotência das tool calls) ---
+  if (upper.startsWith('INSERT INTO RUN_ACTIONS')) {
+    const [runId, toolUseId, toolName, connector, action, resourceKey, inputRaw] = params;
+    const exists = store.run_actions.some(
+      (a) => a.run_id === runId && a.tool_use_id === toolUseId
+    );
+    if (!exists) {
+      store.run_actions.push({
+        run_id: runId,
+        tool_use_id: toolUseId,
+        tool_name: toolName,
+        connector,
+        action,
+        resource_key: resourceKey,
+        input: parseJson(inputRaw, {}),
+        result: null,
+        is_error: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    }
+    return { rows: [] };
+  }
+
+  if (upper.startsWith('SELECT * FROM RUN_ACTIONS WHERE RUN_ID = $1')) {
+    const row = store.run_actions.find(
+      (a) => a.run_id === params[0] && a.tool_use_id === params[1]
+    );
+    return { rows: row ? [clone(row)] : [] };
+  }
+
+  if (upper.startsWith('UPDATE RUN_ACTIONS SET RESULT = $3')) {
+    const [runId, toolUseId, resultRaw, isError] = params;
+    const row = store.run_actions.find(
+      (a) => a.run_id === runId && a.tool_use_id === toolUseId
+    );
+    if (!row) return { rows: [] };
+    row.result = resultRaw ? parseJson(resultRaw, null) : null;
+    row.is_error = Boolean(isError);
     row.updated_at = new Date().toISOString();
     return { rows: [clone(row)] };
   }
@@ -482,11 +710,6 @@ async function ensureNeonSchema(pool) {
     schemaReadyPromise = (async () => {
       const fs = require('fs');
       const path = require('path');
-      const check = await pool.query(
-        "SELECT to_regclass('public.agents') AS a, to_regclass('public.webhook_events') AS w"
-      );
-      const row = check.rows[0] || {};
-      if (row.a && row.w) return;
 
       const migrationsDir = path.join(__dirname, '..', '..', 'migrations');
       if (!fs.existsSync(migrationsDir)) return;
@@ -495,12 +718,42 @@ async function ensureNeonSchema(pool) {
       const directUrl = process.env.DATABASE_URL_UNPOOLED;
       const { Pool } = require('@neondatabase/serverless');
       const migrationPool = directUrl ? new Pool({ connectionString: directUrl }) : pool;
+      const client = await migrationPool.connect();
       try {
-        for (const file of files) {
-          const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-          await migrationPool.query(sql);
+        // Registro de migrações aplicadas. Bancos antigos (criados antes
+        // desta tabela) reaplicam 001/002/003 uma única vez — todas as
+        // instruções são idempotentes.
+        await client.query(
+          `CREATE TABLE IF NOT EXISTS schema_migrations (
+             version TEXT PRIMARY KEY,
+             applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+           )`
+        );
+
+        // Serializa migrações concorrentes entre instâncias serverless.
+        await client.query('SELECT pg_advisory_lock(2026121301)');
+        try {
+          const { rows } = await client.query('SELECT version FROM schema_migrations');
+          const applied = new Set(rows.map((r) => r.version));
+
+          for (const file of files) {
+            if (applied.has(file)) continue;
+            const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+            await client.query('BEGIN');
+            try {
+              await client.query(sql);
+              await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [file]);
+              await client.query('COMMIT');
+            } catch (err) {
+              await client.query('ROLLBACK').catch(() => {});
+              throw err;
+            }
+          }
+        } finally {
+          await client.query('SELECT pg_advisory_unlock(2026121301)').catch(() => {});
         }
       } finally {
+        client.release();
         if (directUrl && migrationPool !== pool) {
           await migrationPool.end().catch(() => {});
         }

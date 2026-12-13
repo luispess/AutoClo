@@ -276,7 +276,8 @@ export default function Devices() {
               className="btn pri block"
             >
               <Icon name="phone" size="sm" />
-              Baixar APK Android ({(apkStatus.size / (1024 * 1024)).toFixed(1)} MB)
+              Baixar APK Android
+              {apkStatus.size ? ` (${(apkStatus.size / (1024 * 1024)).toFixed(1)} MB)` : ''}
             </a>
           </div>
         )}

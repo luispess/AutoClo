@@ -12,13 +12,27 @@ const DOCK_LINKS = [
 ];
 
 export default function Layout() {
-  const { connStatus } = useConnection();
+  const { authStatus } = useConnection();
   const { pathname } = useLocation();
 
+  // Só mostra "conectado" quando existe sessão autenticada de verdade.
+  // /api/health é público e não prova que o token está configurado.
   const pillClass =
-    connStatus === 'ok' ? 'pill' : connStatus === 'testing' ? 'pill busy' : 'pill err';
+    authStatus === 'ok'
+      ? 'pill'
+      : authStatus === 'checking'
+        ? 'pill busy'
+        : authStatus === 'auth'
+          ? 'pill demo'
+          : 'pill err';
   const pillLabel =
-    connStatus === 'ok' ? 'conectado' : connStatus === 'testing' ? 'conectando' : 'offline';
+    authStatus === 'ok'
+      ? 'conectado'
+      : authStatus === 'checking'
+        ? 'conectando'
+        : authStatus === 'auth'
+          ? 'entrar'
+          : 'offline';
 
   return (
     <>

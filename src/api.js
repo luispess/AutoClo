@@ -1,6 +1,7 @@
-// Cliente simples da API do Agent Hub Backend. URL e token ficam salvos
-// no localStorage do navegador (configurados na tela de Conexão) — nada
-// disso passa por nenhum servidor além do próprio backend que você hospedou.
+// Cliente simples da API do Agent Hub Backend. A URL do backend fica no
+// localStorage; no navegador a credencial é o cookie httpOnly de sessão.
+// No app nativo (Capacitor) o Bearer continua salvo como fallback, porque
+// WebViews costumam bloquear cookies de terceiros.
 
 import { Capacitor } from '@capacitor/core';
 import { getGoogleDriveAccessToken } from './auth/googleDriveAuth.js';
@@ -23,8 +24,21 @@ export function getConnection() {
   }
 }
 
+function isNativePlatform() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 export function saveConnection(conn) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(conn));
+  const payload = { hubUrl: conn.hubUrl };
+  // Web: a credencial é o cookie httpOnly, nunca o localStorage.
+  // Android/Capacitor: o WebView bloqueia cookies de terceiros com
+  // frequência, então mantemos o Bearer como fallback nativo.
+  if (isNativePlatform() && conn.token) payload.token = conn.token;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
 }
 
 export function clearConnection() {
@@ -32,9 +46,10 @@ export function clearConnection() {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -75,13 +90,23 @@ async function request(path, { method = 'GET', body, skipAuth = false, withGoogl
 
   if (!res.ok) {
     const message = (data && data.error) || `Erro ${res.status} ao chamar ${path}`;
-    throw new ApiError(message, res.status);
+    const code = data && typeof data === 'object' ? data.code : undefined;
+    throw new ApiError(message, res.status, code);
   }
   return data;
 }
 
 export const api = {
   health: () => request('/api/health', { skipAuth: true }),
+  healthDeep: () => request('/api/health/deep'),
+
+  auth: {
+    // Troca o HUB_API_TOKEN por um cookie httpOnly. O token não fica
+    // salvo no localStorage.
+    login: (token) => request('/api/auth/session', { method: 'POST', body: { token }, skipAuth: true }),
+    status: () => request('/api/auth/session', { skipAuth: true }),
+    logout: () => request('/api/auth/session', { method: 'DELETE', skipAuth: true }),
+  },
 
   github: {
     status: () => request('/api/auth/github/status', { skipAuth: true }),
@@ -120,9 +145,11 @@ export const api = {
   },
 
   runs: {
+    list: (taskId) => request(`/api/runs?taskId=${encodeURIComponent(taskId)}`),
     create: (taskId) => request('/api/runs', { method: 'POST', body: { taskId } }),
     get: (id) => request(`/api/runs/${id}`),
     step: (id) => request(`/api/runs/${id}/step`, { method: 'POST', withGoogleToken: true }),
+    cancel: (id) => request(`/api/runs/${id}/cancel`, { method: 'POST' }),
   },
 
   deviceJobs: {

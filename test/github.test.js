@@ -33,12 +33,12 @@ test('gera resumo legível para eventos ping e push do GitHub', () => {
   );
 });
 
-test('state OAuth é de uso único e vinculado ao nonce do navegador', () => {
-  const { state, nonce } = createOAuthState();
-  assert.equal(consumeOAuthState(state, 'wrong-nonce'), false);
-  const { state: s2, nonce: n2 } = createOAuthState();
-  assert.equal(consumeOAuthState(s2, n2), true);
-  assert.equal(consumeOAuthState(s2, n2), false);
+test('state OAuth é de uso único e vinculado ao nonce do navegador', async () => {
+  const { state, nonce } = await createOAuthState();
+  assert.equal(await consumeOAuthState(state, 'wrong-nonce'), false);
+  const { state: s2, nonce: n2 } = await createOAuthState();
+  assert.equal(await consumeOAuthState(s2, n2), true);
+  assert.equal(await consumeOAuthState(s2, n2), false);
 });
 
 test('renderOAuthCallbackHtml escapa conteúdo contra XSS', () => {

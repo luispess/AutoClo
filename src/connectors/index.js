@@ -52,7 +52,7 @@ async function dispatch({ connector, action, resourceKey, args, agent, task, run
     case 'google_drive':
       return dispatchGoogleDrive(action, resourceKey, args, runtimeContext);
     case 'github':
-      return dispatchGithub(action, resourceKey, args);
+      return dispatchGithub(action, resourceKey, args, runtimeContext);
     case 'device_bridge':
       return dispatchDeviceBridge(action, resourceKey, args, agent, task, run);
     case 'r2':
@@ -104,10 +104,21 @@ async function dispatchGoogleDrive(action, resourceKey, args = {}, runtimeContex
   }
 }
 
-async function dispatchGithub(action, resourceKey, args) {
-  const env = require('../config/env');
-  const token = args.token || env.github.token;
-  if (!token) throw new Error('GitHub: token ausente.');
+async function dispatchGithub(action, resourceKey, args = {}, runtimeContext = {}) {
+  const { getLatestOAuthSession } = require('../oauth/store');
+  let token = args.token || runtimeContext.githubAccessToken;
+  if (!token) {
+    // Execução sem navegador (cron): usa a sessão OAuth persistida mais
+    // recente. Hub single-tenant, então essa é a credencial do dono.
+    const session = await getLatestOAuthSession().catch(() => null);
+    token = session?.accessToken;
+  }
+  if (!token) token = process.env.GITHUB_TOKEN;
+  if (!token) {
+    throw new Error(
+      'GitHub: nenhuma credencial disponível. Conecte sua conta GitHub na aba Conexão ou defina GITHUB_TOKEN.'
+    );
+  }
   const [owner, repo, ...pathParts] = resourceKey.split('/');
   const path = pathParts.join('/');
   switch (action) {
